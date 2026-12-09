@@ -61,7 +61,7 @@ export default function FinancialBI({ fss, dart }: { fss: any; dart: any }) {
   const sc = dart.scorecard;
 
   return (
-    <BiFrame title="Financial Data Detail" subtitle="금융감독원 금융상품통합비교공시 · OpenDART 전자공시" tabs={TABS} active={tab} onTab={setTab} filters={filters} kpis={kpis}>
+    <BiFrame eyebrow="분석 · 공공 금융 데이터" title="금감원 데이터 분석" subtitle="금융감독원 금융상품통합비교공시 금리 · OpenDART 전자공시 리스크" tabs={TABS} active={tab} onTab={setTab} filters={filters} kpis={kpis}>
       {tab === 'rates' && (!fss.ok ? <div className="bi-panel"><p className="bi-empty">금감원 API 조회 실패: {fss.error}</p></div> : (
         <div className="bi-grid">
           <Panel title={`은행별 ${type} ${lower ? '최저' : '최고'}금리`} note={type.includes('예금') || type === '적금' ? '12개월 · 우대 포함' : '공시 금리'}>
@@ -99,14 +99,14 @@ export default function FinancialBI({ fss, dart }: { fss: any; dart: any }) {
             <Treemap items={catItems} height={260} />
           </Panel>
           <Panel title="공시 리스크 지수" note="제재×5 + 해명×3 + 정정비율÷10">
-            <HBars rows={[...groups].sort((a: any, b: any) => b.riskIndex - a.riskIndex).map((g: any) => ({ id: g.id, label: g.name, value: g.riskIndex, color: g.riskIndex >= 10 ? '#c2410c' : '#3a73b5' }))} digits={1} highlight={grp === 'all' ? undefined : grp} />
+            <HBars rows={[...groups].sort((a: any, b: any) => b.riskIndex - a.riskIndex).map((g: any) => ({ id: g.id, label: g.name, value: g.riskIndex, color: g.riskIndex >= 10 ? '#c2410c' : '#8098f9' }))} digits={1} highlight={grp === 'all' ? undefined : grp} />
           </Panel>
           <Panel title="월별 공시 건수" note="막대 공시 · 점 제재·해명" span={2}>
             <Legend items={[{ label: '공시 건수', color: NAVY }, { label: '제재·해명 (×10)', color: '#c2410c' }]} />
-            <ColumnChart labels={dart.months.map((m: string) => `${Number(m.slice(5))}월`)} series={[{ name: '공시', color: '#3a73b5', values: monthly }]} dots={{ color: '#c2410c', values: monthlyRisk.map((v: number) => (v ? v * 10 : null)) }} digits={0} height={230} />
+            <ColumnChart labels={dart.months.map((m: string) => `${Number(m.slice(5))}월`)} series={[{ name: '공시', color: '#8098f9', values: monthly }]} dots={{ color: '#c2410c', values: monthlyRisk.map((v: number) => (v ? v * 10 : null)) }} digits={0} height={230} />
           </Panel>
           <Panel title="기재정정 비율" note="정정 공시 / 전체">
-            <HBars rows={[...groups].sort((a: any, b: any) => b.correctionRate - a.correctionRate).map((g: any) => ({ id: g.id, label: g.name, value: g.correctionRate }))} digits={1} unit="%" highlight={grp === 'all' ? undefined : grp} color="#1f4e8c" />
+            <HBars rows={[...groups].sort((a: any, b: any) => b.correctionRate - a.correctionRate).map((g: any) => ({ id: g.id, label: g.name, value: g.correctionRate }))} digits={1} unit="%" highlight={grp === 'all' ? undefined : grp} color="#6172f3" />
           </Panel>
           <Panel title="주요 이벤트 공시" note="제재·해명·지배구조·ESG · DART 원문" span={3}>
             <div className="bi-tablewrap">
@@ -158,7 +158,7 @@ export default function FinancialBI({ fss, dart }: { fss: any; dart: any }) {
             <HBars rows={[...sc].filter((s: any) => s.roe != null).sort((a: any, b: any) => b.roe - a.roe).map((s: any) => ({ id: s.id, label: s.name, value: s.roe, color: INST_COLORS[s.id] }))} digits={2} unit="%" />
           </Panel>
           <Panel title="감독 · 공시 리스크 지수" note="낮을수록 양호">
-            <HBars rows={[...sc].filter((s: any) => s.riskIndex != null).sort((a: any, b: any) => a.riskIndex - b.riskIndex).map((s: any) => ({ id: s.id, label: s.name, value: s.riskIndex, color: s.riskIndex >= 10 ? '#c2410c' : '#3a73b5' }))} digits={1} />
+            <HBars rows={[...sc].filter((s: any) => s.riskIndex != null).sort((a: any, b: any) => a.riskIndex - b.riskIndex).map((s: any) => ({ id: s.id, label: s.name, value: s.riskIndex, color: s.riskIndex >= 10 ? '#c2410c' : '#8098f9' }))} digits={1} />
           </Panel>
           <Panel title="멀티 스테이크홀더 스코어카드" note="괄호 = 순위 · 우체국은 공시 대상 아님" span={3}>
             <div className="bi-tablewrap">
@@ -169,8 +169,8 @@ export default function FinancialBI({ fss, dart }: { fss: any; dart: any }) {
                     <tr key={s.id} className={s.id === 'post' ? 'me' : ''}>
                       <th scope="row"><i className="bi-sw" style={{ background: INST_COLORS[s.id] }} />{s.name}</th>
                       <td><BarCell value={s.customerStar} max={5} digits={2} /></td><td className="num">{s.customerNeg}% <small>({s.customerStarRank})</small></td>
-                      <td>{s.roa == null ? <span className="muted">–</span> : <BarCell value={s.roa} max={1.2} digits={2} unit="%" color="#8fb3e0" />}</td>
-                      <td>{s.roe == null ? <span className="muted">–</span> : <BarCell value={s.roe} max={15} digits={2} unit="%" color="#8fb3e0" />}</td>
+                      <td>{s.roa == null ? <span className="muted">–</span> : <BarCell value={s.roa} max={1.2} digits={2} unit="%" color="#a4bcfd" />}</td>
+                      <td>{s.roe == null ? <span className="muted">–</span> : <BarCell value={s.roe} max={15} digits={2} unit="%" color="#a4bcfd" />}</td>
                       <td className="num">{s.returnEvents ?? '–'}{s.returnEventsRank ? <small> ({s.returnEventsRank})</small> : ''}</td>
                       <td>{s.riskIndex == null ? <span className="muted">공시 대상 아님</span> : <BarCell value={s.riskIndex} max={20} digits={1} color={s.riskIndex >= 10 ? '#f4a582' : '#cbd5e1'} />}</td>
                       <td className="num">{s.disclosures ?? '–'}</td><td className="num">{jo(g?.fin?.assets)}</td><td className="num">{jo(g?.fin?.netIncomeY)}</td>

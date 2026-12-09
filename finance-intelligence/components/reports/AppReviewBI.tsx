@@ -93,14 +93,14 @@ export default function AppReviewBI({ d }: { d: any }) {
   const bankAvg = (key: string) => months.map((_: string, kk: number) => { let n = 0, s = 0; for (const id of bankIds) { const m = d.monthly[id][kk]; if (m.n && m[key] != null) { n += m.n; s += m[key] * m.n; } } return n ? r2(s / n) : null; });
 
   return (
-    <BiFrame title="App Review Overview" subtitle="우체국 · 5대 시중은행 모바일 앱 리뷰 · Google Play" tabs={TABS} active={tab} onTab={setTab} filters={filters} kpis={kpis}>
+    <BiFrame eyebrow="분석 · 고객 경험" title="은행 앱 리뷰 분석" subtitle="우체국과 5대 시중은행 모바일 앱의 Google Play 리뷰 · 별점 · 업무영역 분석" tabs={TABS} active={tab} onTab={setTab} filters={filters} kpis={kpis}>
       {tab === 'summary' && (
         <div className="bi-grid">
           <Panel title="감성 구성" note={k == null ? '최근 12개월' : mLabel(d.months[k])}>
             <DonutChart parts={[
-              { label: '긍정', value: Math.round((cur.n * (cur.posRate ?? 0)) / 100), color: '#1f4e8c' },
-              { label: '중립', value: Math.max(0, cur.n - Math.round((cur.n * (cur.posRate ?? 0)) / 100) - Math.round((cur.n * (cur.negRate ?? 0)) / 100)), color: '#a3c4e6' },
-              { label: '부정', value: Math.round((cur.n * (cur.negRate ?? 0)) / 100), color: '#e8590c' },
+              { label: '긍정', value: Math.round((cur.n * (cur.posRate ?? 0)) / 100), color: '#6172f3' },
+              { label: '중립', value: Math.max(0, cur.n - Math.round((cur.n * (cur.posRate ?? 0)) / 100) - Math.round((cur.n * (cur.negRate ?? 0)) / 100)), color: '#c7d7fe' },
+              { label: '부정', value: Math.round((cur.n * (cur.negRate ?? 0)) / 100), color: '#ef6820' },
             ]} center={cur.n.toLocaleString('ko-KR')} sub="리뷰 수" />
           </Panel>
           <Panel title="업무영역 언급 점유비" note="상위 6개 영역">
@@ -118,7 +118,7 @@ export default function AppReviewBI({ d }: { d: any }) {
             <HBars rows={d.insts.map((i: any) => ({ id: i.id, label: i.name, value: stat(i.id, k).avgStar ?? 0 })).sort((a: any, b: any) => b.value - a.value)} max={5} digits={2} highlight={inst} />
           </Panel>
           <Panel title="월별 리뷰 수" note={instName(inst)}>
-            <ColumnChart labels={months.map(mLabel)} series={[{ name: '리뷰 수', color: '#3a73b5', colors: months.map((_: string, i: number) => (k === i ? '#e8590c' : '#3a73b5')), values: d.monthly[inst].slice(0, upto).map((x: any) => x.n) }]} digits={0} height={240} width={420} />
+            <ColumnChart labels={months.map(mLabel)} series={[{ name: '리뷰 수', color: '#8098f9', colors: months.map((_: string, i: number) => (k === i ? '#ef6820' : '#8098f9')), values: d.monthly[inst].slice(0, upto).map((x: any) => x.n) }]} digits={0} height={240} width={420} />
           </Panel>
           <Panel title="업무영역 업계 비교 상세" note="최근 12개월 · 유의성 = 부정률 차이 z-검정" span={3}>
             <div className="bi-tablewrap">
@@ -146,9 +146,9 @@ export default function AppReviewBI({ d }: { d: any }) {
       {tab === 'aspects' && (
         <div className="bi-grid">
           <Panel title="업무영역별 평균 별점 비교" note={`${instName(inst)} 막대 · 업계 점`} span={2}>
-            <Legend items={[{ label: instName(inst), color: NAVY }, { label: '5대 은행', color: '#e8590c' }]} />
+            <Legend items={[{ label: instName(inst), color: NAVY }, { label: '5대 은행', color: '#ef6820' }]} />
             {(() => { const rows = d.aspects.filter((a: any) => d.absa[inst][a.id].n >= 8).sort((a: any, b: any) => d.absa[inst][b.id].n - d.absa[inst][a.id].n).slice(0, 10); return (
-              <ColumnChart labels={rows.map((a: any) => a.label)} series={[{ name: instName(inst), color: NAVY, values: rows.map((a: any) => d.absa[inst][a.id].avgStar) }]} dots={{ color: '#e8590c', values: rows.map((a: any) => d.industry[a.id].avgStar) }} max={5} digits={2} height={250} />
+              <ColumnChart labels={rows.map((a: any) => a.label)} series={[{ name: instName(inst), color: NAVY, values: rows.map((a: any) => d.absa[inst][a.id].avgStar) }]} dots={{ color: '#ef6820', values: rows.map((a: any) => d.industry[a.id].avgStar) }} max={5} digits={2} height={250} />
             ); })()}
           </Panel>
           <Panel title="별점 격차 브리지" note="업계 평균 → 선택 기관">
@@ -201,17 +201,17 @@ export default function AppReviewBI({ d }: { d: any }) {
               ]} />
           </Panel>
           <Panel title="업무 용어 상위" note={k == null ? `${mLabel(d.months[d.lastFull])} · ${instName(inst)}` : `${mLabel(d.months[k])} · ${instName(inst)}`}>
-            <HBars rows={(d.monthly[inst][k ?? d.lastFull].terms ?? []).slice(0, 10).map((t: any) => ({ id: t.t, label: t.t, value: t.n }))} unit="건" color="#1f4e8c" />
+            <HBars rows={(d.monthly[inst][k ?? d.lastFull].terms ?? []).slice(0, 10).map((t: any) => ({ id: t.t, label: t.t, value: t.n }))} unit="건" color="#6172f3" />
           </Panel>
           <Panel title="앱 버전별 평균 별점" note="우체국뱅킹 · 버전당 8건 이상" span={2}>
-            <ColumnChart labels={d.versions.map((v: any) => v.v.replace(/^[A-Z]+/, 'v'))} series={[{ name: '평균 별점', color: NAVY, colors: d.versions.map((v: any) => (v.avgStar < d.absa.post.overall.avgStar ? '#e8590c' : '#3a73b5')), values: d.versions.map((v: any) => v.avgStar) }]} max={5} digits={2} height={230} />
+            <ColumnChart labels={d.versions.map((v: any) => v.v.replace(/^[A-Z]+/, 'v'))} series={[{ name: '평균 별점', color: NAVY, colors: d.versions.map((v: any) => (v.avgStar < d.absa.post.overall.avgStar ? '#ef6820' : '#8098f9')), values: d.versions.map((v: any) => v.avgStar) }]} max={5} digits={2} height={230} />
             <p className="bi-note">주황 = 12개월 평균({d.absa.post.overall.avgStar}) 미만</p>
           </Panel>
           <Panel title="함께 발생하는 문제" note="우체국 부정 리뷰 · Lift">
             <div className="bi-tablewrap">
               <table className="bi-table compact">
                 <thead><tr><th>영역 A</th><th>영역 B</th><th className="num">건</th><th>Lift</th></tr></thead>
-                <tbody>{d.cooc.slice(0, 8).map((c: any) => <tr key={c.a + c.b}><td>{c.a}</td><td>{c.b}</td><td className="num">{c.n}</td><td><BarCell value={c.lift} max={4} digits={2} color={c.lift >= 1.5 ? '#e8590c' : '#a3c4e6'} /></td></tr>)}</tbody>
+                <tbody>{d.cooc.slice(0, 8).map((c: any) => <tr key={c.a + c.b}><td>{c.a}</td><td>{c.b}</td><td className="num">{c.n}</td><td><BarCell value={c.lift} max={4} digits={2} color={c.lift >= 1.5 ? '#ef6820' : '#c7d7fe'} /></td></tr>)}</tbody>
               </table>
             </div>
           </Panel>
@@ -227,8 +227,8 @@ export default function AppReviewBI({ d }: { d: any }) {
             <HBars rows={[...d.response].sort((a: any, b: any) => (a.medianDays ?? 99) - (b.medianDays ?? 99)).map((r: any) => ({ id: r.id, label: r.name, value: r.medianDays ?? 0 }))} unit="일" digits={1} highlight={inst} />
           </Panel>
           <Panel title="스토어 누적 평점" note="Google Play · App Store">
-            <Legend items={[{ label: 'Play', color: NAVY }, { label: 'App Store', color: '#e8590c' }]} />
-            <ColumnChart labels={d.ratings.map((r: any) => r.name)} series={[{ name: 'Play', color: NAVY, values: d.ratings.map((r: any) => r.play) }]} dots={{ color: '#e8590c', values: d.ratings.map((r: any) => r.ios) }} max={5} digits={2} height={240} width={420} />
+            <Legend items={[{ label: 'Play', color: NAVY }, { label: 'App Store', color: '#ef6820' }]} />
+            <ColumnChart labels={d.ratings.map((r: any) => r.name)} series={[{ name: 'Play', color: NAVY, values: d.ratings.map((r: any) => r.play) }]} dots={{ color: '#ef6820', values: d.ratings.map((r: any) => r.ios) }} max={5} digits={2} height={240} width={420} />
           </Panel>
           <Panel title="우체국 특유 업무 용어" note="업계 대비 배수 2배 이상 강조 · 감정어 제외" span={3}>
             <div className="bi-tablewrap">
@@ -236,7 +236,7 @@ export default function AppReviewBI({ d }: { d: any }) {
                 <thead><tr><th>업무 용어</th><th className="num">언급</th><th>우체국 비중</th><th className="num">업계 비중</th><th>업계 대비 배수</th><th>부정률</th><th className="num">업계 부정률</th></tr></thead>
                 <tbody>{d.terms.slice(0, 15).map((t: any) => (
                   <tr key={t.t} className={t.liftShare >= 2 ? 'hot' : ''}><th scope="row">{t.t}</th><td className="num">{t.n}</td><td><BarCell value={t.share} max={15} unit="%" /></td><td className="num">{t.indShare}%</td>
-                    <td><BarCell value={t.liftShare} max={6} digits={1} unit="배" color={t.liftShare >= 2 ? '#e8590c' : '#a3c4e6'} /></td><td><BarCell value={t.negRate} max={100} unit="%" color="#f4a582" /></td><td className="num">{t.indNeg ?? '–'}%</td></tr>
+                    <td><BarCell value={t.liftShare} max={6} digits={1} unit="배" color={t.liftShare >= 2 ? '#ef6820' : '#c7d7fe'} /></td><td><BarCell value={t.negRate} max={100} unit="%" color="#f4a582" /></td><td className="num">{t.indNeg ?? '–'}%</td></tr>
                 ))}</tbody>
               </table>
             </div>

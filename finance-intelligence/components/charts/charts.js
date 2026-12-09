@@ -1,6 +1,6 @@
 // 가벼운 SVG 차트 모음 (외부 라이브러리 없음)
 export const INST_COLORS = {
-  post: '#e8590c', kb: '#f59f00', shinhan: '#3b5bdb', hana: '#0ca678', woori: '#1098ad', nh: '#7048e8',
+  post: '#ef6820', kb: '#f59f00', shinhan: '#3b5bdb', hana: '#0ca678', woori: '#1098ad', nh: '#7048e8',
 };
 
 const niceMax = (v) => {

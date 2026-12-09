@@ -38,7 +38,7 @@ export default async function Page() {
 
   return (
     <div className="fi-page">
-      <PageHero kicker="OPERATIONS" title="데이터 수집 · 적재 · 품질 모니터링"
+      <PageHero kicker="운영" title="데이터 수집 · 적재 · 품질 모니터링"
         lead="GitHub Actions가 매일 수집·분석해 저장소의 data/*.json(및 Supabase)을 갱신하고, Vercel이 자동 재배포합니다. 금감원 금리는 페이지 요청 시 실시간으로 조회합니다." />
 
       <section className="fi-kpis">

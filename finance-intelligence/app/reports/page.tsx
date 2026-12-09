@@ -25,7 +25,7 @@ export default async function Page() {
   const top = c.top;
   return (
     <div className="fi-page">
-      <BiFrame title="Executive AI Report" subtitle={`우체국 금융 평판 경영 보고서 · ${brief.source === 'gemini' ? `Google Gemini ${brief.model}` : '규칙 기반 자동 분석 (Gemini 연결 시 AI 생성)'} · ${kst(brief.generatedAt)}`} kpis={kpis}>
+      <BiFrame eyebrow="인사이트" title="AI 경영 보고서" subtitle={`우체국금융 고객 경험 경영 보고서 · ${brief.source === 'gemini' ? `Google Gemini ${brief.model}` : '규칙 기반 자동 분석 (Gemini 연결 시 AI 생성)'} · ${kst(brief.generatedAt)}`} kpis={kpis}>
         <div className="bi-grid">
           <Panel title="AI 경영 브리핑" note={brief.source === 'gemini' ? 'Gemini' : '자동 요약'} span={2}>
             <div className="bi-brief">
@@ -38,7 +38,7 @@ export default async function Page() {
             </div>
           </Panel>
           <Panel title="개선 시나리오 (What-if)" note={`상위 3개 영역 업계 수준 개선 시`}>
-            <ColumnChart labels={['현재', '개선 후', '5대 은행']} series={[{ name: '평균 별점', color: NAVY, colors: ['#e8590c', '#30a46c', NAVY], values: [ins.whatIf.before, ins.whatIf.after, ins.whatIf.industry] }]} min={2} max={3.6} digits={2} height={260} width={420} />
+            <ColumnChart labels={['현재', '개선 후', '5대 은행']} series={[{ name: '평균 별점', color: NAVY, colors: ['#ef6820', '#30a46c', NAVY], values: [ins.whatIf.before, ins.whatIf.after, ins.whatIf.industry] }]} min={2} max={3.6} digits={2} height={260} width={420} />
           </Panel>
           <Panel title="별점 격차 브리지" note="5대 은행 → 우체국 · 업무영역별 손실" span={2}>
             <Bridge start={c.ind.overall.avgStar} end={c.post.overall.avgStar} startLabel="5대 은행" endLabel="우체국"

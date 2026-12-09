@@ -3,264 +3,273 @@
 import { useMemo, useState } from 'react';
 import { LineChart, WordCloud } from '../charts/charts';
 import { ColumnChart, DonutChart, HBars, BarCell, Diverging } from '../charts/bi';
+import { BiFrame, BiSelect, Panel, Legend, PageHead } from '../kpi/BiFrame';
 
 const mLabel = (m: string) => `${Number(m.slice(5))}월`;
 const fmt = (n: number | null | undefined) => (n ?? 0).toLocaleString('ko-KR');
 const r1 = (v: number) => Math.round(v * 10) / 10;
-const CH_COLOR: Record<string, string> = { news: '#0b2a55', blog: '#3a73b5', cafe: '#e8590c', kin: '#94a3b8' };
-const TREND_COLOR: Record<string, string> = { 우체국: '#e8590c', KB국민: '#f59f00', 신한: '#3b5bdb', 하나: '#0ca678', 우리: '#1098ad' };
+const CH_COLOR: Record<string, string> = { news: '#444ce7', blog: '#8098f9', cafe: '#ef6820', kin: '#98a2b3' };
+const TREND_COLOR: Record<string, string> = { 우체국: '#ef6820', KB국민: '#f79009', 신한: '#444ce7', 하나: '#12b76a', 우리: '#0ba5ec' };
+const S_COLOR = { pos: '#444ce7', neu: '#d0d5dd', neg: '#f04438' };
+const S_LABEL: Record<string, string> = { pos: '긍정', neu: '중립', neg: '부정' };
+const TABS = [{ id: 'overview', label: '개요' }, { id: 'topics', label: '분야 · 이슈' }, { id: 'channels', label: '채널 · 매체' }, { id: 'docs', label: '주요 문서' }];
 
-function Delta({ v, unit = '', invert = false, neutral = false }: { v: number | null; unit?: string; invert?: boolean; neutral?: boolean }) {
-  if (v == null || Number.isNaN(v)) return <span className="delta">–</span>;
+function Dl({ v, unit = '', invert = false }: { v: number | null; unit?: string; invert?: boolean }) {
+  if (v == null || Number.isNaN(v)) return <span className="dlt flat">–</span>;
   const good = invert ? v < 0 : v > 0;
-  const cls = v === 0 || neutral ? '' : good ? 'up' : 'down';
-  return <span className={`delta ${cls}`}>{v > 0 ? '▲' : v < 0 ? '▼' : ''}{Math.abs(v)}{unit} <small>전월비</small></span>;
+  return <span className={`dlt ${v === 0 ? 'flat' : good ? 'up' : 'down'}`}>{v > 0 ? '▲' : v < 0 ? '▼' : ''}{Math.abs(v)}{unit}</span>;
 }
 
-function Panel({ title, sub, children, className = '' }: { title: string; sub?: string; children: React.ReactNode; className?: string }) {
+function DocTable({ docs, channels, topics }: { docs: any[]; channels: any[]; topics: any[] }) {
+  if (!docs.length) return <p className="bi-empty">해당 문서 없음</p>;
+  const ch = (id: string) => channels.find((c) => c.id === id)?.label ?? id;
+  const tp = (id: string) => topics.find((t) => t.id === id)?.label ?? id;
   return (
-    <section className={`rp-panel ${className}`}>
-      <h2><i aria-hidden="true" />{title}{sub && <small>{sub}</small>}</h2>
-      {children}
-    </section>
-  );
-}
-
-const SENT = { pos: '긍정', neu: '중립', neg: '부정' } as const;
-
-function DocList({ docs, channels }: { docs: any[]; channels: any[] }) {
-  if (!docs.length) return <p className="note">해당 문서 없음</p>;
-  const chName = (id: string) => channels.find((c) => c.id === id)?.label ?? id;
-  return (
-    <ul className="rpx-docs">
-      {docs.map((d) => (
-        <li key={d.id}>
-          <span className={`rpx-ch ${d.c}`}>{chName(d.c)}</span>
-          <a href={d.l} target="_blank" rel="noopener noreferrer">{d.t}</a>
-          <em>{d.src} · {d.dt?.slice(5).replace('-', '.')}</em>
-        </li>
-      ))}
-    </ul>
+    <div className="bi-tablewrap">
+      <table className="bi-table rx-docs">
+        <thead><tr><th>감성</th><th>채널</th><th>제목</th><th>분야</th><th>출처</th><th className="num">일자</th></tr></thead>
+        <tbody>
+          {docs.map((d) => (
+            <tr key={d.id}>
+              <td><span className={`bi-chip ${d.s === 'neg' ? 'bad' : d.s === 'pos' ? 'return' : 'off'}`}>{S_LABEL[d.s]}</span></td>
+              <td><span className="rx-ch"><i style={{ background: CH_COLOR[d.c] }} />{ch(d.c)}</span></td>
+              <th scope="row" className="rx-title"><a href={d.l} target="_blank" rel="noopener noreferrer">{d.t}</a></th>
+              <td className="muted">{d.topics.slice(0, 2).map(tp).join(' · ') || '–'}</td>
+              <td className="muted">{d.src}</td>
+              <td className="num muted">{d.dt?.slice(5).replace('-', '.')}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
 export default function ReputationReport({ data }: { data: any }) {
   const { months, monthly, topics, channels } = data;
   const collected = new Date(data.collectedAt);
+  const [tab, setTab] = useState('overview');
   const [mi, setMi] = useState(collected.getDate() < 10 && months.length > 1 ? months.length - 2 : months.length - 1);
-  const m = months[mi];
   const cur = monthly[mi];
   const prev = mi > 0 ? monthly[mi - 1] : null;
   const partial = mi === months.length - 1;
-  const [yy, mm] = m.split('-');
+  const mm = mLabel(months[mi]);
 
-  const view = useMemo(() => {
+  const v = useMemo(() => {
     const topicRows = topics.map((t: any) => {
       const x = cur.tp[t.id]; const p = prev?.tp[t.id];
       const net = x.n ? r1(((x.pos - x.neg) / x.n) * 100) : null;
       const pnet = p?.n ? r1(((p.pos - p.neg) / p.n) * 100) : null;
-      return { ...t, n: x.n, pos: x.pos, neg: x.neg, net, dn: net != null && pnet != null ? r1(net - pnet) : null, negShare: x.n ? r1((x.neg / x.n) * 100) : 0 };
+      return { ...t, n: x.n, pos: x.pos, neg: x.neg, net, dn: net != null && pnet != null ? r1(net - pnet) : null, dv: p?.n ? r1(((x.n - p.n) / p.n) * 100) : null, negShare: x.n ? r1((x.neg / x.n) * 100) : 0 };
     }).sort((a: any, b: any) => b.n - a.n);
-
-    // 이슈 경보: 분야별 부정 언급 건수를 직전 6개월과 비교 (z ≥ 2 또는 평소의 2배 이상, 5건 이상)
     const alerts = topics.map((t: any) => {
-      const c = cur.tp[t.id].neg;
-      const hist: number[] = [];
+      const c = cur.tp[t.id].neg; const hist: number[] = [];
       for (let k = Math.max(0, mi - 6); k < mi; k++) if (monthly[k].n) hist.push(monthly[k].tp[t.id].neg);
       if (hist.length < 3 || c < 5) return null;
-      const mean = hist.reduce((s, v) => s + v, 0) / hist.length;
-      const sd = Math.sqrt(hist.reduce((s, v) => s + (v - mean) ** 2, 0) / hist.length) || 1;
+      const mean = hist.reduce((s, x) => s + x, 0) / hist.length;
+      const sd = Math.sqrt(hist.reduce((s, x) => s + (x - mean) ** 2, 0) / hist.length) || 1;
       const z = (c - mean) / sd;
       return z >= 2 || (mean > 0 && c >= mean * 2) ? { ...t, cnt: c, mean: r1(mean), z: r1(z) } : null;
     }).filter(Boolean).sort((a: any, b: any) => b.z - a.z);
-
     const heatMax = Math.max(1, ...monthly.flatMap((x: any) => topics.map((t: any) => x.tp[t.id].n)));
     const news = cur.sources.filter((s: any) => s.c === 'news').slice(0, 10);
     const comm = cur.sources.filter((s: any) => s.c !== 'news').slice(0, 10);
-    return { topicRows, alerts, heatMax, news, comm };
+    const worst = [...topicRows].filter((t: any) => t.n >= 5).sort((a: any, b: any) => (a.net ?? 0) - (b.net ?? 0))[0];
+    return { topicRows, alerts, heatMax, news, comm, worst };
   }, [topics, cur, prev, mi, monthly]);
 
-  const pct = (a: number, b: number | undefined) => (b ? r1(((a - b) / b) * 100) : null);
-  const topTopic = view.topicRows[0];
-  const worstTopic = [...view.topicRows].filter((t: any) => t.n >= 5).sort((a: any, b: any) => (a.net ?? 0) - (b.net ?? 0))[0];
+  const pct = (a: number, b?: number) => (b ? r1(((a - b) / b) * 100) : null);
   const negSet = new Set(cur.kw.filter((k: any) => k.neg / k.n >= 0.5).map((k: any) => k.w));
-  const trend = data.trend;
+  const top = v.topicRows[0];
+
+  const filters = (
+    <BiSelect label="분석 월" value={String(mi)} onChange={(x) => setMi(Number(x))}
+      options={months.map((x: string, k: number) => ({ value: String(k), label: `${x.slice(0, 4)}년 ${mLabel(x)}${k === months.length - 1 ? ' (진행 중)' : ''}` }))} />
+  );
+  const kpis = [
+    { label: '총 언급량', value: fmt(cur.n), unit: '건', sub: <><Dl v={prev ? pct(cur.n, prev.n) : null} unit="%" /> 전월 대비</> },
+    { label: '순평판지수 (NSI)', value: cur.net ?? '–', sub: <><Dl v={prev?.net != null && cur.net != null ? r1(cur.net - prev.net) : null} unit="p" /> 긍정% − 부정%</> },
+    { label: '부정 비중', value: cur.negRate ?? '–', unit: '%', sub: <><Dl v={prev?.negRate != null && cur.negRate != null ? r1(cur.negRate - prev.negRate) : null} unit="p" invert /> 전월 대비</> },
+    { label: '뉴스 보도', value: fmt(cur.ch.news), unit: '건', sub: <><Dl v={prev ? pct(cur.ch.news, prev.ch.news) : null} unit="%" /> 전월 대비</> },
+    { label: '최다 언급 분야', value: top?.n ? top.label : '–', sub: top?.n ? `${fmt(top.n)}건 · 비중 ${r1((top.n / Math.max(1, cur.n)) * 100)}%` : '' },
+    { label: '리스크 경보', value: v.alerts.length, unit: '건', sub: v.worst ? `평판 최저 ${v.worst.label}` : '경보 없음', tone: v.alerts.length ? 'down' as const : 'up' as const },
+  ];
 
   return (
-    <main className="rp">
-      <div className="rp-top no-print">
-        <label htmlFor="month">분석 월</label>
-        <select id="month" value={mi} onChange={(e) => setMi(Number(e.target.value))}>
-          {months.map((x: string, k: number) => <option key={x} value={k}>{x.replace('-', '년 ')}월</option>)}
-        </select>
-        <button type="button" className="btn" onClick={() => window.print()}>PDF로 저장 · 인쇄</button>
-      </div>
+    <BiFrame eyebrow="분석 · 미디어 모니터링" title="우체국 평판 분석"
+      subtitle={`네이버 뉴스 · 블로그 · 카페 · 지식iN에서 ‘우체국 · 우정사업본부’를 언급한 문서 분석 · ${mm}${partial ? ` 1~${collected.getDate()}일` : ''}`}
+      tabs={TABS} active={tab} onTab={setTab} filters={filters} kpis={kpis}>
+      <div className="bi-grid">
+        {tab === 'overview' && <>
+          <Panel title="핵심 요약" note={`${mm} · 자동 생성`} span={2}>
+            <ul className="rx-sum">
+              <li><span className="rx-k">볼륨</span><p>언급 <b>{fmt(cur.n)}건</b>{prev ? <> — 전월 {fmt(prev.n)}건 대비 <Dl v={pct(cur.n, prev.n)} unit="%" /></> : null}. 뉴스 {fmt(cur.ch.news)} · 블로그 {fmt(cur.ch.blog)} · 카페 {fmt(cur.ch.cafe)} · 지식iN {fmt(cur.ch.kin)}</p></li>
+              <li><span className="rx-k">감성</span><p>순평판 <b>{cur.net ?? '–'}</b>, 부정 비중 <b>{cur.negRate ?? '–'}%</b>{v.worst ? <> · 평판 최저 분야 <b>{v.worst.label}</b> ({v.worst.net})</> : null}</p></li>
+              <li><span className="rx-k">이슈</span><p>최다 언급 <b>{top?.label ?? '–'}</b> · 핵심 키워드 <b>{cur.kw.slice(0, 5).map((k: any) => k.w).join(', ') || '–'}</b></p></li>
+            </ul>
+          </Panel>
+          <Panel title="리스크 경보" note="분야별 부정 언급 · 직전 6개월 대비 급증(z≥2 또는 2배)">
+            {v.alerts.length === 0 ? <p className="bi-empty">이번 달 급증 경보 없음</p> : (
+              <div className="rx-alerts">
+                {v.alerts.map((a: any) => (
+                  <div key={a.id} className="bi-alert"><span className="who">리스크 경보</span><b>{a.label}</b><span className="nums"><strong>{a.cnt}건</strong>평소 {a.mean}건 · z={a.z}</span></div>
+                ))}
+              </div>
+            )}
+          </Panel>
 
-      <header className="rp-head">
-        <div className="rp-title">
-          <strong>우체국 인터넷 평판 분석</strong>
-          <span>|</span>
-          <span>{yy}년 {Number(mm)}월 분석 리포트</span>
-          <em>{partial ? '진행 중' : '월간'}</em>
-        </div>
-        <p>※ 네이버 뉴스·블로그·카페·지식iN에서 ‘우체국·우정사업본부’를 언급한 문서 {fmt(cur.n)}건 분석{partial ? ` (1일~${collected.getDate()}일)` : ''}</p>
-      </header>
+          <Panel title="언급량 추이" note="월별 · 선택 월 강조" span={2}>
+            <ColumnChart labels={months.map(mLabel)} width={760} height={250} digits={0}
+              series={[{ name: '언급량', color: '#a4bcfd', colors: months.map((_: string, k: number) => (k === mi ? '#ef6820' : '#a4bcfd')), values: monthly.map((x: any) => x.n) }]} />
+          </Panel>
+          <Panel title="감성 구성" note={mm}>
+            <DonutChart center={`${cur.net ?? '–'}`} sub="순평판지수" parts={(['pos', 'neu', 'neg'] as const).map((k) => ({ label: S_LABEL[k], value: cur[k], color: S_COLOR[k] }))} />
+          </Panel>
 
-      <section className="rp-kpis rpx-kpis" aria-label="당월 요약">
-        <div><span>총 언급량</span><b>{fmt(cur.n)}건</b><Delta v={prev ? pct(cur.n, prev.n) : null} unit="%" neutral /></div>
-        <div><span>순평판지수</span><b>{cur.net ?? '–'}</b><Delta v={prev?.net != null && cur.net != null ? r1(cur.net - prev.net) : null} unit="p" /></div>
-        <div><span>부정 비중</span><b>{cur.negRate ?? '–'}%</b><Delta v={prev?.negRate != null && cur.negRate != null ? r1(cur.negRate - prev.negRate) : null} unit="p" invert /></div>
-        <div><span>뉴스 보도량</span><b>{fmt(cur.ch.news)}건</b><Delta v={prev ? pct(cur.ch.news, prev.ch.news) : null} unit="%" neutral /></div>
-        <div><span>최다 언급 분야</span><b>{topTopic?.n ? topTopic.label : '–'}</b><span className="delta">{topTopic?.n ? `${fmt(topTopic.n)}건` : ''}</span></div>
-        <div><span>리스크 경보</span><b className={view.alerts.length ? 'warn' : ''}>{view.alerts.length}건</b><span className="delta">{worstTopic ? `최저 평판: ${worstTopic.label}` : ''}</span></div>
-      </section>
+          <Panel title="순평판지수 추이" note="긍정% − 부정% · 월 10건 이상" span={2}>
+            <Legend items={[{ label: '순평판지수', color: '#ef6820' }, { label: '부정 비중(%)', color: '#98a2b3' }]} />
+            <LineChart labels={months.map(mLabel)} width={760} min={-100} max={100} zeroLine ariaLabel="월별 순평판지수"
+              series={[
+                { name: '순평판', color: '#ef6820', bold: true, labelLast: true, values: monthly.map((x: any) => (x.n >= 10 ? x.net : null)) },
+                { name: '부정 비중', color: '#98a2b3', values: monthly.map((x: any) => (x.n >= 10 ? x.negRate : null)) },
+              ]} />
+          </Panel>
+          <Panel title="채널 구성" note={mm}>
+            <DonutChart center={fmt(cur.n)} sub="건" parts={channels.map((c: any) => ({ label: c.label, value: cur.ch[c.id], color: CH_COLOR[c.id] }))} />
+          </Panel>
+        </>}
 
-      <section className="rp-panel rp-brief" aria-label="이달의 요약과 이슈 경보">
-        <h2><i aria-hidden="true" />이달의 요약 · 리스크 경보<small>분야별 부정 언급, 직전 6개월 대비 급증(z≥2 또는 2배)</small></h2>
-        <div className="rp-brief-grid">
-          <ul>
-            <li>언급 <b>{fmt(cur.n)}건</b>{prev ? ` (전월 ${fmt(prev.n)}건)` : ''} · 순평판 <b>{cur.net ?? '–'}</b> · 부정 <b>{cur.negRate ?? '–'}%</b></li>
-            <li>최다 언급 분야 <b>{topTopic?.label ?? '–'}</b>{worstTopic ? <> · 평판 최저 분야 <b>{worstTopic.label}</b>({worstTopic.net})</> : null}</li>
-            <li>핵심 키워드 <b>{cur.kw.slice(0, 5).map((k: any) => k.w).join(' · ') || '–'}</b></li>
-          </ul>
-          <div className="rp-alerts">
-            {view.alerts.length === 0 ? <p className="note">이번 달 급증 경보 없음</p> : view.alerts.map((a: any) => (
-              <div key={a.id} className="rp-alert"><span>경보</span><b>{a.label}</b><em>부정 {a.cnt}건 (평소 {a.mean}건, z={a.z})</em></div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <div className="rp-grid">
-        <Panel title="월별 언급량" sub="선택 월 강조">
-          <ColumnChart labels={months.map(mLabel)} width={560} digits={0}
-            series={[{ name: '언급량', color: '#94a3b8', colors: months.map((_: string, k: number) => (k === mi ? '#e8590c' : '#3a73b5')), values: monthly.map((x: any) => x.n) }]} />
-        </Panel>
-
-        <Panel title="채널 구성" sub={`${Number(mm)}월`}>
-          <DonutChart center={fmt(cur.n)} sub="건" parts={channels.map((c: any) => ({ label: c.label, value: cur.ch[c.id], color: CH_COLOR[c.id] }))} />
-        </Panel>
-
-        <Panel title="월별 순평판지수" sub="긍정% − 부정%">
-          <div className="legend">
-            <span><i className="sw" style={{ background: '#e8590c' }} />순평판지수</span>
-            <span><i className="sw" style={{ background: '#94a3b8' }} />부정 비중(%)</span>
-          </div>
-          <LineChart labels={months.map(mLabel)} width={560} min={-100} max={100} zeroLine ariaLabel="월별 순평판지수"
-            series={[
-              { name: '순평판', color: '#e8590c', bold: true, labelLast: true, values: monthly.map((x: any) => (x.n >= 10 ? x.net : null)) },
-              { name: '부정 비중', color: '#94a3b8', values: monthly.map((x: any) => (x.n >= 10 ? x.negRate : null)) },
-            ]} />
-        </Panel>
-
-        <Panel title="이슈 키워드" sub="글자 크기 = 언급 문서 수 · 주황 = 부정 문서 50% 이상">
-          <WordCloud words={cur.kw.slice(0, 36)} colorOf={(w: any, t: number) => (negSet.has(w.w) ? (t > 0.4 ? '#d9480f' : '#f76707') : ['#0b2a55', '#1f4e8c', '#3a73b5', '#5c940d', '#6a9bd1'][w.w.length % 5])} />
-        </Panel>
-
-        <Panel title="분야별 평판 현황" sub={`${Number(mm)}월 · 언급 많은 순`} className="wide">
-          <div className="rpx-split">
-            <div className="scroll">
-              <table className="rp-table rpx-table">
-                <thead><tr><th>분야</th><th>언급</th><th>긍정</th><th>부정</th><th>부정 비중</th><th>순평판</th><th>전월비</th></tr></thead>
+        {tab === 'topics' && <>
+          <Panel title="분야별 평판" note={`${mm} · 언급 많은 순`} span={2}>
+            <div className="bi-tablewrap">
+              <table className="bi-table">
+                <thead><tr><th>분야</th><th>언급</th><th className="num">전월비</th><th className="num">긍정</th><th className="num">부정</th><th>부정 비중</th><th className="num">순평판</th><th className="num">전월비</th></tr></thead>
                 <tbody>
-                  {view.topicRows.map((t: any) => (
-                    <tr key={t.id}>
-                      <th>{t.label}</th>
-                      <td className="num"><BarCell value={t.n} max={view.topicRows[0].n} digits={0} /></td>
+                  {v.topicRows.map((t: any) => (
+                    <tr key={t.id} className={v.alerts.some((a: any) => a.id === t.id) ? 'hot' : ''}>
+                      <th scope="row">{t.label}</th>
+                      <td style={{ minWidth: 120 }}><BarCell value={t.n} max={v.topicRows[0].n} digits={0} color="#c7d7fe" /></td>
+                      <td className="num"><Dl v={t.dv} unit="%" /></td>
                       <td className="num">{fmt(t.pos)}</td>
                       <td className="num">{fmt(t.neg)}</td>
-                      <td className="num"><BarCell value={t.negShare} max={100} unit="%" color="#f4a3a3" /></td>
-                      <td className={`num b ${t.net != null && t.net < 0 ? 'down' : 'up'}`}>{t.net ?? '–'}</td>
-                      <td className="num"><Delta v={t.dn} unit="p" /></td>
+                      <td style={{ minWidth: 110 }}><BarCell value={t.negShare} max={100} unit="%" color="#fecdca" /></td>
+                      <td className={`num rx-net ${t.net != null && t.net < 0 ? 'down' : 'up'}`}>{t.net ?? '–'}</td>
+                      <td className="num"><Dl v={t.dn} unit="p" /></td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <div>
-              <h3 className="rpx-h3">분야별 순평판</h3>
-              <Diverging digits={1} rows={view.topicRows.filter((t: any) => t.n >= 3).map((t: any) => ({ label: t.label, value: t.net ?? 0, weak: t.n < 10 }))} />
-            </div>
-          </div>
-        </Panel>
-
-        <Panel title="분야 × 월 언급 추이" sub="색 진하기 = 언급량" className="wide">
-          <div className="scroll">
-            <table className="rp-table rpx-heat">
-              <thead><tr><th>분야</th>{months.map((x: string, k: number) => <th key={x} className={k === mi ? 'sel' : ''}>{mLabel(x)}</th>)}</tr></thead>
-              <tbody>
-                {topics.map((t: any) => (
-                  <tr key={t.id}>
-                    <th>{t.label}</th>
-                    {monthly.map((x: any, k: number) => {
-                      const v = x.tp[t.id]; const a = v.n / view.heatMax;
-                      const negHeavy = v.n >= 5 && v.neg / v.n >= 0.4;
-                      return (
-                        <td key={k} className={k === mi ? 'sel' : ''} title={`${t.label} ${mLabel(x.m)}: ${v.n}건 (부정 ${v.neg})`}
-                          style={{ background: v.n ? `color-mix(in srgb, ${negHeavy ? '#e8590c' : '#1f4e8c'} ${Math.round(8 + a * 70)}%, white)` : undefined, color: a > 0.55 ? '#fff' : undefined }}>
-                          {v.n || ''}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="note">주황 = 부정 문서 40% 이상인 칸</p>
-        </Panel>
-
-        <Panel title="보도 언론사 Top 10" sub={`${Number(mm)}월 뉴스`}>
-          {view.news.length ? <HBars labelWidth="34%" rows={view.news.map((s: any) => ({ id: s.src, label: s.src, value: s.n }))} unit="건" /> : <p className="note">해당 월 기사 없음</p>}
-        </Panel>
-
-        <Panel title="커뮤니티 언급 Top 10" sub="블로그·카페·지식iN">
-          {view.comm.length ? <HBars labelWidth="34%" color="#3a73b5" rows={view.comm.map((s: any) => ({ id: `${s.c}${s.src}`, label: s.src, value: s.n }))} unit="건" /> : <p className="note">해당 월 문서 없음</p>}
-        </Panel>
-
-        <Panel title="주요 부정 이슈" sub="뉴스 우선 · 최신순">
-          <DocList docs={cur.top.neg} channels={channels} />
-        </Panel>
-
-        <Panel title="주요 긍정 이슈" sub="뉴스 우선 · 최신순">
-          <DocList docs={cur.top.pos} channels={channels} />
-        </Panel>
-
-        {trend && (
-          <Panel title="검색 관심도" sub="네이버 데이터랩 · 기간 내 최대=100" className="wide">
-            <div className="legend">{trend.groups.map((g: any) => <span key={g.name}><i className="sw" style={{ background: TREND_COLOR[g.name] ?? '#94a3b8' }} />{g.name}</span>)}</div>
-            <LineChart labels={months.map(mLabel)} width={1100} height={240} max={100} ariaLabel="검색 관심도"
-              series={trend.groups.map((g: any) => ({ name: g.name, color: TREND_COLOR[g.name] ?? '#94a3b8', bold: g.name === '우체국', labelLast: g.name === '우체국', values: months.map((x: string) => { const v = g.data.find((d: any) => d.m === x)?.v; return v == null ? null : r1(v); }) }))} />
           </Panel>
-        )}
-      </div>
+          <Panel title="분야별 순평판" note="−100 ~ +100 · 옅은 막대 = 10건 미만">
+            <Diverging digits={1} rows={v.topicRows.filter((t: any) => t.n >= 3).map((t: any) => ({ label: t.label, value: t.net ?? 0, weak: t.n < 10 }))} />
+          </Panel>
 
-      <p className="rpx-foot">
-        출처: {data.method.source} · {data.method.relevance} · 감성: {data.method.sentiment} · {data.method.undated} · 누적 {fmt(data.totals.docs)}건 · 수집 {collected.toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}
-      </p>
-    </main>
+          <Panel title="분야 × 월 언급 추이" note="색 농도 = 언급량 · 주황 = 부정 40% 이상" span={3}>
+            <div className="bi-tablewrap">
+              <table className="bi-table rx-heat">
+                <thead><tr><th>분야</th>{months.map((x: string, k: number) => <th key={x} className={`num${k === mi ? ' sel' : ''}`}>{mLabel(x)}</th>)}</tr></thead>
+                <tbody>
+                  {topics.map((t: any) => (
+                    <tr key={t.id}>
+                      <th scope="row">{t.label}</th>
+                      {monthly.map((x: any, k: number) => {
+                        const c = x.tp[t.id]; const a = c.n / v.heatMax; const hot = c.n >= 5 && c.neg / c.n >= 0.4;
+                        return <td key={k} className={k === mi ? 'sel' : ''} title={`${t.label} ${mLabel(x.m)} ${c.n}건 · 부정 ${c.neg}`}
+                          style={{ background: c.n ? `color-mix(in srgb, ${hot ? '#ef6820' : '#444ce7'} ${Math.round(6 + a * 74)}%, white)` : undefined, color: a > 0.5 ? '#fff' : undefined }}>{c.n || ''}</td>;
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Panel>
+
+          <Panel title="이슈 키워드" note="글자 크기 = 언급 문서 수 · 주황 = 부정 문서 50% 이상" span={2}>
+            <WordCloud words={cur.kw.slice(0, 40)} colorOf={(w: any, t: number) => (negSet.has(w.w) ? (t > 0.4 ? '#c4320a' : '#ef6820') : ['#3538cd', '#444ce7', '#6172f3', '#344054', '#8098f9'][w.w.length % 5])} />
+          </Panel>
+          <Panel title="키워드 Top 10" note="언급 문서 · 부정 비율">
+            <div className="bi-tablewrap">
+              <table className="bi-table compact">
+                <thead><tr><th>#</th><th>키워드</th><th className="num">문서</th><th>부정</th></tr></thead>
+                <tbody>{cur.kw.slice(0, 10).map((k: any, i: number) => (
+                  <tr key={k.w}><td className="muted">{i + 1}</td><th scope="row">{k.w}</th><td className="num">{fmt(k.n)}</td><td style={{ minWidth: 90 }}><BarCell value={r1((k.neg / k.n) * 100)} max={100} unit="%" color="#fecdca" /></td></tr>
+                ))}</tbody>
+              </table>
+            </div>
+          </Panel>
+        </>}
+
+        {tab === 'channels' && <>
+          <Panel title="채널별 언급 추이" note="월별 문서 수" span={2}>
+            <Legend items={channels.map((c: any) => ({ label: c.label, color: CH_COLOR[c.id] }))} />
+            <LineChart labels={months.map(mLabel)} width={760} ariaLabel="채널별 월별 언급량"
+              series={channels.map((c: any) => ({ name: c.label, color: CH_COLOR[c.id], bold: c.id === 'news', values: monthly.map((x: any) => x.ch[c.id]) }))} />
+          </Panel>
+          <Panel title="채널 점유율" note={mm}>
+            <DonutChart center={fmt(cur.n)} sub="건" parts={channels.map((c: any) => ({ label: c.label, value: cur.ch[c.id], color: CH_COLOR[c.id] }))} />
+          </Panel>
+          <Panel title="보도 언론사 Top 10" note={`${mm} · 뉴스`}>
+            {v.news.length ? <HBars labelWidth="36%" color="#444ce7" rows={v.news.map((s: any) => ({ id: s.src, label: s.src, value: s.n }))} unit="건" /> : <p className="bi-empty">해당 월 기사 없음</p>}
+          </Panel>
+          <Panel title="커뮤니티 Top 10" note="블로그 · 카페 · 지식iN">
+            {v.comm.length ? <HBars labelWidth="36%" color="#8098f9" rows={v.comm.map((s: any) => ({ id: `${s.c}${s.src}`, label: s.src, value: s.n }))} unit="건" /> : <p className="bi-empty">해당 월 문서 없음</p>}
+          </Panel>
+          <Panel title="매체별 부정 비율" note="언급 5건 이상 출처">
+            <HBars labelWidth="36%" color="#f97066" unit="%" digits={1} max={100}
+              rows={cur.sources.filter((s: any) => s.n >= 5).map((s: any) => ({ id: `${s.c}${s.src}`, label: s.src, value: r1((s.neg / s.n) * 100) })).sort((a: any, b: any) => b.value - a.value).slice(0, 10)} />
+          </Panel>
+          {data.trend && (
+            <Panel title="검색 관심도" note="네이버 데이터랩 · 기간 내 최대 = 100 · 우체국 vs 4대 은행" span={3}>
+              <Legend items={data.trend.groups.map((g: any) => ({ label: g.name, color: TREND_COLOR[g.name] ?? '#98a2b3' }))} />
+              <LineChart labels={months.map(mLabel)} width={1180} height={250} max={100} ariaLabel="검색 관심도"
+                series={data.trend.groups.map((g: any) => ({ name: g.name, color: TREND_COLOR[g.name] ?? '#98a2b3', bold: g.name === '우체국', labelLast: g.name === '우체국', values: months.map((x: string) => { const d = g.data.find((q: any) => q.m === x)?.v; return d == null ? null : r1(d); }) }))} />
+            </Panel>
+          )}
+        </>}
+
+        {tab === 'docs' && <>
+          <Panel title="주요 부정 이슈" note={`${mm} · 뉴스 우선 · 최신순 · 제목 클릭 시 원문`} span={3}>
+            <DocTable docs={cur.top.neg} channels={channels} topics={topics} />
+          </Panel>
+          <Panel title="주요 긍정 이슈" note={`${mm} · 뉴스 우선 · 최신순`} span={3}>
+            <DocTable docs={cur.top.pos} channels={channels} topics={topics} />
+          </Panel>
+        </>}
+      </div>
+      <p className="rx-foot">출처 {data.method.source} · {data.method.relevance} · 감성 {data.method.sentiment} · {data.method.undated} · 누적 {fmt(data.totals.docs)}건 · 수집 {collected.toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}</p>
+    </BiFrame>
   );
 }
 
 /** 수집 전 상태 */
 export function ReputationPending() {
+  const steps: [string, string, string][] = [
+    ['네이버 개발자센터 앱 권한', '내 애플리케이션 › API 설정 › 사용 API에 ‘검색’ · ‘데이터랩(검색어트렌드)’ 추가', 'warn'],
+    ['GitHub Secrets', 'NAVER_CLIENT_ID · NAVER_CLIENT_SECRET 등록', 'off'],
+    ['첫 수집 실행', 'reputation.yml 수동 실행(workflow_dispatch) → data/reputation.json 생성', 'off'],
+  ];
   return (
-    <main className="rp">
-      <header className="rp-head">
-        <div className="rp-title"><strong>우체국 인터넷 평판 분석</strong><span>|</span><span>수집 대기</span><em>준비 중</em></div>
-        <p>※ 네이버 뉴스·블로그·카페·지식iN의 ‘우체국·우정사업본부’ 언급 문서를 수집해 분석합니다.</p>
-      </header>
-      <section className="rp-panel">
-        <h2><i aria-hidden="true" />수집 파이프라인 상태</h2>
-        <table className="rp-table rpx-table" style={{ minWidth: 0 }}>
-          <tbody>
-            <tr><th>데이터 소스</th><td>네이버 검색 API — 뉴스 · 블로그 · 카페 · 지식iN (+ 데이터랩 검색어 트렌드)</td></tr>
-            <tr><th>수집 범위</th><td>우체국 금융·보험·카드·디지털·우편·택배·창구·사칭사기·사회공헌·경영정책 검색어 18종</td></tr>
-            <tr><th>상태</th><td><b className="down">네이버 앱 API 권한 대기</b> — 개발자센터 › 내 애플리케이션 › API 설정에서 ‘검색’ 추가 필요</td></tr>
-            <tr><th>워크플로</th><td>reputation.yml · 매일 수집 → 분석 → data/reputation.json</td></tr>
-          </tbody>
-        </table>
+    <div className="bi">
+      <PageHead eyebrow="분석 · 미디어 모니터링" title="우체국 평판 분석" subtitle="네이버 뉴스 · 블로그 · 카페 · 지식iN에서 ‘우체국 · 우정사업본부’ 언급 문서를 수집해 분석합니다" />
+      <section className="ops-banner warn">
+        <span className="ops-banner-ic">!</span>
+        <div className="ops-banner-t"><b>수집 대기 — 데이터 소스 권한이 필요합니다</b><small>네이버 검색 API가 ‘Scope Status Invalid(024)’로 응답하고 있습니다</small></div>
       </section>
-    </main>
+      <div className="bi-grid">
+        <Panel title="연결 절차" note="완료 후 매일 06:07 자동 수집" span={2}>
+          <ol className="rx-steps">
+            {steps.map(([t, d, s], i) => <li key={t}><span className={`n ${s}`}>{i + 1}</span><div><b>{t}</b><small>{d}</small></div><span className={`bi-chip ${s}`}>{s === 'warn' ? '조치 필요' : '대기'}</span></li>)}
+          </ol>
+        </Panel>
+        <Panel title="수집 범위" note="검색어 18종 · 4개 채널">
+          <ul className="ops-list">
+            <li><div className="t"><b>채널</b><small>뉴스 · 블로그 · 카페 · 지식iN</small></div></li>
+            <li><div className="t"><b>분야</b><small>예금·적금 · 보험 · 카드 · 디지털 · 우편·택배 · 창구 · 사칭사기 · 사회공헌 · 경영정책</small></div></li>
+            <li><div className="t"><b>보조 지표</b><small>데이터랩 검색 관심도 (우체국 vs 4대 은행)</small></div></li>
+          </ul>
+        </Panel>
+      </div>
+    </div>
   );
 }

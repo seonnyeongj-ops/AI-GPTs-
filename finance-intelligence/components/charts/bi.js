@@ -1,6 +1,6 @@
 // BI 대시보드용 SVG 차트 (클라이언트·서버 공용, 의존성 없음)
-export const NAVY = '#0b2a55';
-export const NAVY_SCALE = ['#0b2a55', '#1f4e8c', '#3a73b5', '#6a9bd1', '#a3c4e6', '#cfe0f2', '#e6eef8'];
+export const NAVY = '#444ce7';
+export const NAVY_SCALE = ['#444ce7', '#6172f3', '#8098f9', '#a4bcfd', '#c7d7fe', '#e0eaff', '#eef4ff'];
 const fmtN = (v, d = 0) => (v == null ? '–' : Number(v).toLocaleString('ko-KR', { maximumFractionDigits: d, minimumFractionDigits: d }));
 
 /** 도넛 + 외부 라벨 (이미지 1의 점유비 차트) */
@@ -43,7 +43,7 @@ export function HBars({ rows, max = undefined, unit = '', digits = 0, color = NA
     <div className="bi-hbars" role="list">
       {rows.map((r, i) => {
         const w = Math.max(0, ((r.value ?? 0) / m) * 100);
-        const c = r.color ?? (highlight != null && r.id === highlight ? '#e8590c' : i === 0 ? color : `color-mix(in srgb, ${color} ${Math.max(35, 100 - i * 7)}%, white)`);
+        const c = r.color ?? (highlight != null && r.id === highlight ? '#ef6820' : i === 0 ? color : `color-mix(in srgb, ${color} ${Math.max(35, 100 - i * 7)}%, white)`);
         return (
           <div key={r.id ?? r.label} className={`bi-hbar${highlight != null && r.id === highlight ? ' me' : ''}`} role="listitem" style={{ gridTemplateColumns: `minmax(64px, ${labelWidth}) minmax(0, 1fr)` }}>
             <span className="lb" title={r.label}>{r.label}</span>
@@ -152,7 +152,7 @@ export function Treemap({ items, height = 220 }) {
 }
 
 /** 인라인 데이터 막대 셀 */
-export function BarCell({ value, max = undefined, digits = 1, unit = '', color = '#7ea6d8' }) {
+export function BarCell({ value, max = undefined, digits = 1, unit = '', color = '#a4bcfd' }) {
   return (
     <span className="bi-barcell">
       <span style={{ width: `${Math.max(0, Math.min(100, ((value ?? 0) / (max || 1)) * 100))}%`, background: color }} />
@@ -183,5 +183,33 @@ export function Diverging({ rows, digits = 2 }) {
         </div>
       ))}
     </div>
+  );
+}
+
+/** 누적 세로 막대 (월별 소스별 적재량 등) */
+export function StackedColumns({ labels, series, height = 240, width = 520 }) {
+  const W = width; const H = height; const L = 40; const B = 28; const T = 14;
+  const totals = labels.map((_, i) => series.reduce((s, x) => s + (x.values[i] ?? 0), 0));
+  const raw = Math.max(...totals, 1) / 4; const pw = 10 ** Math.floor(Math.log10(raw)); const nn = raw / pw;
+  const step = (nn <= 1 ? 1 : nn <= 2 ? 2 : nn <= 2.5 ? 2.5 : nn <= 5 ? 5 : 10) * pw; const hi = step * 4;
+  const Y = (v) => T + (1 - v / hi) * (H - T - B);
+  const gw = (W - L - 6) / labels.length; const bw = Math.min(26, gw * 0.62);
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={series.map((s) => s.name).join(', ')} style={{ display: 'block' }}>
+      {[0, 1, 2, 3, 4].map((k) => <g key={k}><line x1={L} x2={W - 4} y1={Y(k * step)} y2={Y(k * step)} stroke={k ? '#f2f4f7' : '#d0d5dd'} /><text x={L - 6} y={Y(k * step) + 3.5} fontSize="10.5" textAnchor="end" fill="#98a2b3">{fmtN(k * step)}</text></g>)}
+      {labels.map((lb, i) => {
+        let acc = 0; const x = L + i * gw + (gw - bw) / 2;
+        return (
+          <g key={lb}>
+            {series.map((s, k) => {
+              const v = s.values[i] ?? 0; if (!v) return null;
+              const y = Y(acc + v); const h = Y(acc) - y; acc += v;
+              return <rect key={s.name} x={x} y={y} width={bw} height={Math.max(0, h - (k < series.length - 1 ? 1 : 0))} fill={s.color} rx={k === series.length - 1 || series.slice(k + 1).every((z) => !(z.values[i] ?? 0)) ? 3 : 0}><title>{`${lb} ${s.name} ${fmtN(v)}`}</title></rect>;
+            })}
+            <text x={x + bw / 2} y={H - B + 16} fontSize="10.5" textAnchor="middle" fill="#667085">{lb}</text>
+          </g>
+        );
+      })}
+    </svg>
   );
 }

@@ -80,3 +80,67 @@ export async function platformStatus(fss: any) {
   const health = success === sources.length && frRev.ok ? 'ok' : success >= sources.length - 1 ? 'warn' : 'bad';
   return { live, tables, sources, success, services, logs, totalRows, lastSync, health, fresh: freshness(lastSync) };
 }
+
+// ── 데이터 운영 콘솔(Main Hub) 지표: 데이터셋 SLA · 인시던트 · 다음 실행 · 월별 적재량 ──
+const CRONS: Record<string, string> = { 'app-reviews.yml': '37 20 * * *', 'reputation.yml': '7 21 * * *', 'fss-data.yml': '13 22 * * 0' };
+
+/** 단순 cron(분 시 * * 요일) 다음 실행 시각 (UTC 기준) */
+function nextRun(cron: string, from = new Date()) {
+  const [mi, hh, , , dow] = cron.split(' ');
+  const d = new Date(from); d.setUTCSeconds(0, 0);
+  for (let k = 0; k < 8 * 24 * 60; k++) {
+    d.setUTCMinutes(d.getUTCMinutes() + 1);
+    if (d.getUTCMinutes() === Number(mi) && d.getUTCHours() === Number(hh) && (dow === '*' || d.getUTCDay() === Number(dow))) return d.toISOString();
+  }
+  return null;
+}
+
+export type Dataset = {
+  id: string; name: string; table: string; pipeline: string; source: string; owner: string;
+  updated: string | null; slaHours: number; ageHours: number | null; ageLabel: string;
+  records: number; last: number | null; avg: number | null; change: number | null; series: (number | null)[];
+  state: 'ok' | 'warn' | 'bad' | 'off'; issue: string | null; dashboard: string;
+};
+
+export function opsOverview(fss: any, p: Awaited<ReturnType<typeof platformStatus>>) {
+  const rep = loadReputation();
+  const months: string[] = ins.months;
+  const reviews = months.map((_, k) => ins.insts.reduce((s: number, i: any) => s + ins.monthly[i.id][k].n, 0));
+  const filings = months.map((m) => { const k = dart.months.indexOf(m); return k < 0 ? null : dart.groups.reduce((s: number, g: any) => s + (g.monthly[k]?.n ?? 0), 0); });
+  const mentions = months.map((m) => { const x = rep?.monthly.find((r: any) => r.m === m); return x ? x.n : null; });
+
+  const vol = (series: (number | null)[], lastIdx: number) => {
+    const last = series[lastIdx] ?? null;
+    const hist = series.slice(Math.max(0, lastIdx - 6), lastIdx).filter((v): v is number => v != null);
+    const avg = hist.length ? hist.reduce((s, v) => s + v, 0) / hist.length : null;
+    return { last, avg: avg == null ? null : Math.round(avg), change: last != null && avg ? Math.round(((last - avg) / avg) * 1000) / 10 : null };
+  };
+  const mk = (d: Omit<Dataset, 'ageHours' | 'ageLabel' | 'state' | 'issue' | 'last' | 'avg' | 'change'> & { lastIdx: number; down?: string }): Dataset => {
+    const f = d.updated ? freshness(d.updated, d.slaHours) : null;
+    const v = vol(d.series, d.lastIdx);
+    let state: Dataset['state'] = 'ok'; let issue: string | null = null;
+    if (d.down) { state = 'bad'; issue = d.down; }
+    else if (!f) { state = 'off'; issue = '데이터 없음'; }
+    else if (!f.ok) { state = f.hours > d.slaHours * 3 ? 'bad' : 'warn'; issue = `신선도 SLA ${d.slaHours >= 48 ? `${d.slaHours / 24}일` : `${d.slaHours}시간`} 초과`; }
+    else if (v.change != null && v.change <= -50) { state = 'warn'; issue = `적재량 급감 ${v.change}%`; }
+    const { lastIdx, down, ...rest } = d;
+    return { ...rest, ...v, ageHours: f ? f.hours : null, ageLabel: f ? f.label : '–', state, issue };
+  };
+
+  const datasets: Dataset[] = [
+    mk({ id: 'reputation', name: '우체국 인터넷 평판', table: 'raw_reputation', pipeline: 'reputation.yml', source: 'Naver Search · DataLab', owner: '홍보·리스크', updated: rep?.collectedAt ?? null, slaHours: 36, records: rep?.totals.docs ?? 0, series: mentions, lastIdx: months.length - 2, dashboard: '/reputation', down: rep ? undefined : '네이버 검색 API 권한 없음' }),
+    mk({ id: 'app_reviews', name: '은행 앱 리뷰', table: 'raw_app_reviews', pipeline: 'app-reviews.yml', source: 'Google Play · iTunes', owner: '디지털채널', updated: ins.collectedAt, slaHours: 36, records: ins.totals.docs, series: reviews, lastIdx: ins.lastFull, dashboard: '/app-reviews' }),
+    mk({ id: 'dart', name: '전자공시', table: 'raw_fss', pipeline: 'fss-data.yml', source: 'OpenDART', owner: '경영기획', updated: dart.collectedAt, slaHours: 24 * 8, records: dart.totals.filings, series: filings, lastIdx: months.length - 2, dashboard: '/financial-data' }),
+    mk({ id: 'fss', name: '금융상품 금리 공시', table: 'raw_fss', pipeline: '실시간 API', source: '금감원 finlife', owner: '상품기획', updated: fss.ok ? fss.fetchedAt : null, slaHours: 36, records: fss.ok ? fss.counts.deposit + fss.counts.saving + fss.counts.mortgage + fss.counts.credit : 0, series: [], lastIdx: 0, dashboard: '/financial-data', down: fss.ok ? undefined : 'finlife API 응답 실패' }),
+  ];
+
+  const incidents: { sev: 'high' | 'mid' | 'low'; title: string; target: string; detail: string; action: string }[] = [];
+  for (const d of datasets) if (d.state === 'bad' || d.state === 'warn') incidents.push({ sev: d.state === 'bad' ? 'high' : 'mid', title: d.issue!, target: d.table, detail: `${d.name} · 최근 적재 ${d.ageLabel}`, action: d.id === 'reputation' ? '네이버 개발자센터 앱에 검색·데이터랩 API 추가' : `${d.pipeline} 실행 상태 확인` });
+  if (!p.live) incidents.push({ sev: 'mid', title: 'Supabase 미연결', target: 'database', detail: '저장소 스냅샷(data/*.json) 모드로 운영 중', action: 'Vercel·GitHub에 SUPABASE_URL · SERVICE_ROLE_KEY 등록' });
+  if (!geminiConfigured()) incidents.push({ sev: 'low', title: 'Gemini 미연결', target: 'ai_insights', detail: 'AI 브리핑을 규칙 기반으로 생성 중', action: 'Vercel에 GEMINI_API_KEY 등록' });
+
+  const schedules = WORKFLOWS.map((w) => ({ ...w, next: nextRun(CRONS[w.file]) }));
+  const healthy = datasets.filter((d) => d.state === 'ok').length;
+  const score = Math.round((healthy / datasets.length) * 100);
+  return { datasets, incidents, schedules, months, ingest: { reviews, filings, mentions }, healthy, score, rep };
+}
