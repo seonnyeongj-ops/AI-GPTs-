@@ -1,0 +1,32 @@
+{
+  "name": "finance-intelligence",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "금융 인텔리전스 HUB · 우체국 평판 · 은행 앱 리뷰 · 금감원 데이터 · AI 보고서",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "collect": "node --no-warnings scripts/collect.mjs",
+    "collect:dart": "node --no-warnings scripts/collect-dart.mjs",
+    "analyze": "node scripts/analyze.mjs && node scripts/analyze-insight.mjs && node scripts/analyze-dart.mjs",
+    "sync:supabase": "node --no-warnings scripts/sync-supabase.mjs"
+  },
+  "dependencies": {
+    "@vercel/analytics": "^1.5.0",
+    "@vercel/speed-insights": "^1.2.0",
+    "next": "^15.5.29",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "server-only": "^0.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "google-play-scraper": "^10.0.1",
+    "typescript": "^5.7.0"
+  }
+}
