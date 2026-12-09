@@ -186,7 +186,17 @@ else:
     st.subheader("데이터 수집 모니터링")
     st.caption("테이블별 적재 건수는 위 Supabase 현황과 동일한 연결 정보를 사용합니다.")
     if client:
-        st.dataframe(pd.DataFrame(counts), use_container_width=True, hide_index=True)
+        monitor_rows = []
+        for table, label, layer in TABLES:
+            count, error = get_table_count(client, table)
+            monitor_rows.append({
+                "데이터 영역": layer,
+                "테이블": table,
+                "설명": label,
+                "레코드 수": count if count is not None else "확인 필요",
+                "상태": "정상" if error is None else "테이블/권한 확인",
+            })
+        st.dataframe(pd.DataFrame(monitor_rows), use_container_width=True, hide_index=True)
     else:
         st.warning("SUPABASE_URL 및 SUPABASE_SERVICE_ROLE_KEY(또는 읽기 권한이 있는 SUPABASE_ANON_KEY)를 설정하면 테이블별 건수를 확인할 수 있습니다.")
 
