@@ -10,8 +10,8 @@ const niceMax = (v) => {
   return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p;
 };
 
-export function LineChart({ labels, series, height = 230, min, max, zeroLine = false, unit = '', ariaLabel }) {
-  const W = 620;
+export function LineChart({ labels, series, height = 230, min = undefined, max = undefined, zeroLine = false, unit = '', ariaLabel = undefined, width = 620 }) {
+  const W = width;
   const H = height;
   const vals = series.flatMap((s) => s.values).filter((v) => v != null);
   const lo = min ?? Math.min(0, ...vals);

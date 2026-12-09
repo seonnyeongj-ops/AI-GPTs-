@@ -6,6 +6,7 @@ import DashboardLayout from '@/components/layout/DashboardLayout';
 import './globals.css';
 import './reports.css';
 import './hub.css';
+import './bi.css';
 
 export const metadata: Metadata = {
   title: { default: '금융 인텔리전스 HUB', template: '%s · 금융 인텔리전스 HUB' },

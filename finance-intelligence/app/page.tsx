@@ -1,144 +1,169 @@
 import Link from 'next/link';
 import { loadFss } from '@/lib/fss';
 import { getBrief } from '@/lib/gemini';
-import { ins, dart, fmt, mLabel, reviewContext, institutionTable, issueFeed, bankAvgSeries, monthlySeries, freshness, kst, INST_COLORS } from '@/lib/analytics';
-import { supabaseConfigured } from '@/lib/supabase';
-import KpiCard from '@/components/kpi/KpiCard';
-import AiBriefing from '@/components/ai-insights/AiBriefing';
-import InstitutionTable from '@/components/tables/InstitutionTable';
-import { Sparkline, Gauge, RankBars } from '@/components/charts/mini';
-import { LineChart } from '@/components/charts/charts';
+import { ins, dart, kst, reviewContext } from '@/lib/analytics';
+import { platformStatus, WORKFLOWS } from '@/lib/platform';
+import { Panel, Legend } from '@/components/kpi/BiFrame';
+import { DonutChart, ColumnChart, BarCell, NAVY } from '@/components/charts/bi';
 import Icon from '@/components/layout/Icon';
 
 export const preferredRegion = 'icn1';
 export const dynamic = 'force-dynamic';
 
-function Module({ href, icon, title, desc, stats, children, tone }: { href: string; icon: string; title: string; desc: string; stats: { k: string; v: string; bad?: boolean }[]; children?: React.ReactNode; tone: string }) {
-  return (
-    <Link href={href} className="fi-module" style={{ ['--tone' as any]: tone }}>
-      <div className="fi-module-head">
-        <span className="fi-module-icon"><Icon name={icon} /></span>
-        <div><b>{title}</b><small>{desc}</small></div>
-        <Icon name="arrow" className="fi-module-go" />
-      </div>
-      <div className="fi-module-stats">
-        {stats.map((s) => <div key={s.k}><span>{s.k}</span><b className={s.bad ? 'bad' : ''}>{s.v}</b></div>)}
-      </div>
-      {children && <div className="fi-module-viz">{children}</div>}
-    </Link>
-  );
-}
+const LAYER_COLOR: Record<string, string> = { Raw: '#0b2a55', Clean: '#3a73b5', Analysis: '#6a9bd1', Monitoring: '#e8590c' };
+const STATE: Record<string, [string, string]> = { ok: ['ok', '정상'], warn: ['warn', '주의'], bad: ['bad', '오류'], off: ['off', '미연결'], snap: ['warn', '스냅샷'], empty: ['off', '비어 있음'] };
+const fmt = (n?: number | null) => (n == null ? '–' : n.toLocaleString('ko-KR'));
 
 export default async function HubPage() {
   const [fss, brief] = await Promise.all([loadFss(), getBrief()]);
+  const p = await platformStatus(fss);
   const c = reviewContext();
-  const tbl = institutionTable();
-  const feed = issueFeed(7);
-  const upto = c.lf + 1; // 완결된 월까지만 추세 표시
-  const months = ins.months.slice(0, upto);
-  const postStar = monthlySeries('post', 'avgStar').slice(0, upto);
-  const bankStar = bankAvgSeries('avgStar').slice(0, upto);
-  const lastM = ins.monthly.post[c.lf];
-  const prevM = ins.monthly.post[c.lf - 1];
-  const totalAlerts = ins.insts.reduce((s: number, i: any) => s + (ins.alerts[i.id]?.length ?? 0), 0);
-  const riskTop = [...dart.groups].sort((a: any, b: any) => b.riskIndex - a.riskIndex)[0];
-  const bestDep = fss.ok ? [...fss.deposit.rows].filter((r: any) => r.prefMax != null).sort((a: any, b: any) => b.prefMax - a.prefMax)[0] : null;
-  const fr = freshness([ins.collectedAt, dart.collectedAt].sort().at(-1));
-  const sources = [
-    { k: '앱 리뷰', ok: fr.ok }, { k: '금감원 상품', ok: fss.ok }, { k: '전자공시', ok: true }, { k: 'Supabase', ok: supabaseConfigured() }, { k: 'Gemini', ok: brief.source === 'gemini' },
+  const layers = ['Raw', 'Clean', 'Analysis', 'Monitoring'].map((l) => ({ label: l, value: p.tables.filter((t) => t.layer === l).reduce((s, t) => s + (t.rows ?? 0), 0), color: LAYER_COLOR[l] }));
+  const maxRows = Math.max(...p.tables.map((t) => t.rows ?? 0));
+  const reviewsByMonth = ins.months.map((_: string, k: number) => ins.insts.reduce((s: number, i: any) => s + ins.monthly[i.id][k].n, 0));
+  const dartByMonth = ins.months.map((m: string) => { const k = dart.months.indexOf(m); return k < 0 ? null : dart.groups.reduce((s: number, g: any) => s + (g.monthly[k]?.n ?? 0), 0); });
+  const healthTxt = p.health === 'ok' ? '전체 정상' : p.health === 'warn' ? '일부 주의' : '점검 필요';
+
+  const modules = [
+    { href: '/reputation', icon: 'pulse', name: '우체국 평판 분석', desc: '월간 리포트 · 이슈 경보', metric: `${ins.monthly.post[c.lf].n}건`, sub: `${Number(ins.months[c.lf].slice(5))}월 리뷰`, src: 'trend_metrics' },
+    { href: '/app-reviews', icon: 'chat', name: '5대 은행 앱 리뷰', desc: 'ABSA · 회귀 · IPA', metric: c.post.overall.avgStar.toFixed(2), sub: `우체국 별점 · 업계 ${c.ind.overall.avgStar}`, src: 'topic_results' },
+    { href: '/financial-data', icon: 'bank', name: '금감원 공공 데이터', desc: '금리 공시 · 전자공시', metric: fmt(dart.totals.filings), sub: '전자공시 분석', src: 'raw_fss' },
+    { href: '/reports', icon: 'spark', name: 'AI 보고서', desc: '경영 브리핑 · 실행 과제', metric: `${brief.actions.length}건`, sub: '실행 과제', src: 'ai_insights' },
   ];
 
   return (
     <div className="fi-page">
-      <section className="fi-hubtop">
-        <AiBriefing brief={brief} compact />
-        <div className="fi-gaugecard">
-          <span className="fi-kpi-label">우체국 앱 고객 평판 지수</span>
-          <Gauge value={c.post.overall.avgStar} max={5} label="평균 별점 / 5" bench={c.ind.overall.avgStar} benchLabel="5대 은행 평균" />
-          <div className="fi-gauge-legend">
-            <span><i className="sw" style={{ background: '#e8590c' }} />우체국 {c.post.overall.avgStar}</span>
-            <span><i className="sw bar" />5대 은행 {c.ind.overall.avgStar}</span>
+      <section className="dc-band">
+        <div className="dc-band-top">
+          <div className="bi-title">
+            <span className="bi-mark" aria-hidden="true">DB</span>
+            <div><h2>Data Platform Control Center</h2><small>Supabase · GitHub Actions · Vercel · Gemini — 전체 데이터 수집 및 분석 현황</small></div>
           </div>
-          <p className="fi-note">최근 12개월 Google Play 리뷰 {fmt(ins.totals.post)}건 기준 · 격차 {c.gapStar}점</p>
+          <div className="dc-health">
+            <span className={`bi-chip ${p.health}`}><i className={`dot ${p.health}`} />{healthTxt}</span>
+            <span className={`bi-chip ${p.live ? 'ok' : 'off'}`}>Supabase {p.live ? 'LIVE' : '미연결 · 스냅샷 모드'}</span>
+            <small>최근 동기화 {kst(p.lastSync)}</small>
+          </div>
+        </div>
+        <div className="bi-kpis dc-kpis">
+          <div className="bi-kpi"><span>누적 데이터 레코드</span><b>{fmt(p.totalRows)}</b><em>{p.tables.length}개 테이블</em></div>
+          <div className="bi-kpi"><span>운영 파이프라인</span><b>{WORKFLOWS.length}<small>개</small></b><em>GitHub Actions</em></div>
+          <div className="bi-kpi"><span>수집 성공률</span><b>{Math.round((p.success / p.sources.length) * 1000) / 10}<small>%</small></b><em>{p.success} / {p.sources.length} 소스</em></div>
+          <div className="bi-kpi"><span>데이터 신선도</span><b>{p.fresh.label}</b><em className={p.fresh.ok ? '' : 'warn'}>{p.fresh.ok ? 'SLA 36h 충족' : 'SLA 36h 초과'}</em></div>
+          <div className="bi-kpi"><span>연동 API</span><b>{p.sources.length}<small>개</small></b><em>공공 · 민간 Open API</em></div>
+          <div className="bi-kpi"><span>RLS 보호 테이블</span><b>{p.tables.length}<small>/{p.tables.length}</small></b><em>service_role 전용 쓰기</em></div>
         </div>
       </section>
 
-      <section className="fi-kpis" aria-label="핵심 지표">
-        <KpiCard label="분석 리뷰" value={fmt(ins.totals.docs)} unit="건" foot={`${ins.months[0].replace('-', '.')} – ${ins.months.at(-1).replace('-', '.')} · 6개 기관`} accent="#0b1b33" />
-        <KpiCard label={`우체국 평균 별점 (${mLabel(ins.months[c.lf])})`} value={lastM.avgStar.toFixed(2)} delta={`전월 대비 ${lastM.avgStar - prevM.avgStar >= 0 ? '▲' : '▼'}${Math.abs(lastM.avgStar - prevM.avgStar).toFixed(2)}`} tone={lastM.avgStar >= prevM.avgStar ? 'good' : 'bad'} accent="#e8590c">
-          <Sparkline values={postStar} bench={bankStar} color="#e8590c" label="우체국 월별 평균 별점" width={92} height={30} />
-        </KpiCard>
-        <KpiCard label="우체국 부정 리뷰 비율" value={c.post.overall.negRate} unit="%" delta={`5대 은행 ${c.ind.overall.negRate}%`} tone="bad" accent="#c2410c" />
-        <KpiCard label="리뷰 답변 소요(중앙값)" value={c.postResp.medianDays} unit="일" delta={`은행 평균 ${c.bankDays}일`} tone="bad" accent="#7c3aed" />
-        <KpiCard label={`이슈 경보 (${mLabel(ins.months[c.lf])})`} value={totalAlerts} unit="건" delta={c.alert ? `우체국 · ${c.alert.label}` : '우체국 경보 없음'} tone={c.alert ? 'bad' : 'good'} accent="#dc2626" />
-        <KpiCard label="전자공시 분석" value={fmt(dart.totals.filings)} unit="건" delta={`리스크 최고 ${riskTop.name} (${riskTop.riskIndex})`} tone="neutral" accent="#2563eb" />
-      </section>
+      <div className="bi-grid">
+        <Panel title="데이터 파이프라인 모니터링" note="수집 → 저장 → 시각화" span={2} right={<span className="bi-chip ok">자동 수집 활성</span>}>
+          <ol className="dc-pipe">
+            <li><span className="ic"><Icon name="refresh" /></span><b>수집</b><em>GitHub Actions</em><small>{WORKFLOWS.length}개 워크플로 · cron</small><span className="bi-chip ok">활성</span></li>
+            <li><span className="ic"><Icon name="hub" /></span><b>저장</b><em>Supabase</em><small>PostgreSQL · {p.tables.length}개 테이블</small><span className={`bi-chip ${p.live ? 'ok' : 'off'}`}>{p.live ? '연결' : '미연결'}</span></li>
+            <li><span className="ic"><Icon name="spark" /></span><b>분석</b><em>ETL · Gemini</em><small>ABSA · 회귀 · 이상탐지</small><span className="bi-chip ok">운영</span></li>
+            <li><span className="ic"><Icon name="monitor" /></span><b>시각화</b><em>Vercel</em><small>Next.js · 서울 리전</small><span className="bi-chip ok">운영</span></li>
+          </ol>
+          <div className="bi-tablewrap">
+            <table className="bi-table compact">
+              <thead><tr><th>워크플로</th><th>스케줄 (KST)</th><th>적재 대상</th><th>상태</th></tr></thead>
+              <tbody>{WORKFLOWS.map((w) => <tr key={w.file}><th scope="row">{w.name}<small className="dc-file"> {w.file}</small></th><td>{w.cron}</td><td className="muted">{w.target}</td><td><span className={`bi-chip ${p.fresh.ok ? 'ok' : 'warn'}`}>{p.fresh.ok ? '정상' : '대기'}</span></td></tr>)}</tbody>
+            </table>
+          </div>
+        </Panel>
+        <Panel title="플랫폼 서비스 상태" note="연결 · 역할">
+          <ul className="dc-svc">
+            {p.services.map((s) => (
+              <li key={s.name}><i className={`dot ${s.state}`} /><div><b>{s.name}</b><small>{s.role}</small></div><span className={`bi-chip ${s.state}`}>{s.note}</span></li>
+            ))}
+          </ul>
+        </Panel>
 
-      <section className="fi-modules" aria-label="분석 모듈">
-        <Module href="/reputation" icon="pulse" tone="#e8590c" title="우체국 평판 분석" desc="월간 인터넷 평판 리포트"
-          stats={[{ k: `${mLabel(ins.months[c.lf])} 리뷰`, v: `${lastM.n}건` }, { k: '순감성지수', v: `${lastM.net > 0 ? '+' : ''}${lastM.net}`, bad: lastM.net < 0 }]}>
-          <Sparkline values={monthlySeries('post', 'net').slice(0, upto)} color="#e8590c" width={260} height={44} label="우체국 월별 순감성지수" />
-        </Module>
-        <Module href="/app-reviews" icon="chat" tone="#2563eb" title="은행 앱 리뷰 분석" desc="18개 업무영역 · 회귀 · IPA"
-          stats={[{ k: '최대 손실 영역', v: c.top[0].label, bad: true }, { k: '격차 설명', v: `${c.explainedTop}점` }]}>
-          <RankBars rows={tbl.slice(0, 6).map((t: any) => ({ id: t.id, name: t.name, v: t.avgStar }))} max={5} />
-        </Module>
-        <Module href="/financial-data" icon="bank" tone="#0f766e" title="금감원 데이터 분석" desc="상품 공시 금리 · 전자공시"
-          stats={[{ k: '예금 최고 우대금리', v: bestDep ? `${bestDep.name} ${bestDep.prefMax.toFixed(2)}%` : '조회 실패' }, { k: '공시 리스크 최고', v: `${riskTop.name}`, bad: true }]}>
-          <RankBars rows={[...dart.groups].sort((a: any, b: any) => b.riskIndex - a.riskIndex).map((g: any) => ({ id: g.id, name: g.name, v: g.riskIndex, color: g.riskIndex >= 10 ? '#c2410c' : '#94a3b8' }))} digits={1} highlight="" />
-        </Module>
-        <Module href="/reports" icon="spark" tone="#7c3aed" title="AI 보고서" desc={brief.source === 'gemini' ? 'Gemini 경영 브리핑' : '경영 브리핑 · 실행 로드맵'}
-          stats={[{ k: 'What-if 별점', v: `${ins.whatIf.before} → ${ins.whatIf.after}` }, { k: '실행 과제', v: `${brief.actions.length}건` }]}>
-          <ol className="fi-mini-list">{c.top.map((p: any) => <li key={p.id}><b>{p.label}</b><span>−{p.loss.toFixed(2)}점</span></li>)}</ol>
-        </Module>
-        <Module href="/data-monitor" icon="monitor" tone="#475569" title="데이터 수집 모니터링" desc="파이프라인 · 데이터 품질"
-          stats={[{ k: '최근 수집', v: fr.label, bad: !fr.ok }, { k: '연결 소스', v: `${sources.filter((s) => s.ok).length} / ${sources.length}` }]}>
-          <ul className="fi-src-dots">{sources.map((s) => <li key={s.k}><i className={`dot ${s.ok ? 'ok' : 'off'}`} />{s.k}</li>)}</ul>
-        </Module>
-      </section>
+        <Panel title="Supabase 테이블 카탈로그" note={p.live ? 'public 스키마 · 실시간 레코드 수' : 'public 스키마 · Supabase 미연결 — 저장소 스냅샷(data/*.json) 기준 레코드 수'} span={3}>
+          <div className="bi-tablewrap dc-nomax">
+            <table className="bi-table">
+              <thead><tr><th>테이블</th><th>계층</th><th>설명</th><th>레코드</th><th>소스</th><th>최근 갱신</th><th>상태</th></tr></thead>
+              <tbody>
+                {p.tables.map((t) => (
+                  <tr key={t.table}>
+                    <th scope="row"><code className="dc-code">{t.table}</code></th>
+                    <td><span className="dc-layer" style={{ background: LAYER_COLOR[t.layer] }}>{t.layer}</span></td>
+                    <td className="muted">{t.desc}</td>
+                    <td><BarCell value={t.rows ?? 0} max={maxRows} digits={0} color="#8fb3e0" /></td>
+                    <td className="muted">{t.source}</td>
+                    <td className="num">{t.updated ? kst(t.updated) : '–'}</td>
+                    <td><span className={`bi-chip ${STATE[t.state][0]}`}>{STATE[t.state][1]}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot><tr><th>합계</th><td /><td /><td className="num">{fmt(p.totalRows)}</td><td /><td /><td /></tr></tfoot>
+            </table>
+          </div>
+        </Panel>
+        <Panel title="데이터 계층 분포" note="레코드 기준">
+          <DonutChart parts={layers.filter((l) => l.value > 0)} center={fmt(p.totalRows)} sub="레코드" />
+          <Legend items={layers.map((l) => ({ label: `${l.label} ${fmt(l.value)}`, color: l.color }))} />
+        </Panel>
 
-      <section className="fi-grid-2-1">
-        <div className="fi-panel">
-          <div className="fi-panel-head"><h3>월별 평균 별점 추이</h3><span className="fi-note">우체국 vs 5대 은행 가중평균 · 완결 월 기준</span></div>
-          <div className="legend"><span><i className="sw" style={{ background: INST_COLORS.post }} />우체국</span><span><i className="sw" style={{ background: '#64748b' }} />5대 은행 평균</span></div>
-          <LineChart labels={months.map(mLabel)} series={[{ name: '우체국', color: INST_COLORS.post, bold: true, labelLast: true, values: postStar }, { name: '5대 은행', color: '#64748b', dash: true, values: bankStar }]} min={1} max={5} ariaLabel="월별 평균 별점" />
-        </div>
-        <div className="fi-panel">
-          <div className="fi-panel-head"><h3>개선 우선순위 Top 5</h3><Link href="/app-reviews#gap" className="fi-link">요인분해 보기</Link></div>
-          <ol className="fi-prio">
-            {c.pri.slice(0, 5).map((p: any) => (
-              <li key={p.id}>
-                <div><b>{p.label}</b><small>{p.owner}</small></div>
-                <span className="track"><span style={{ width: `${(p.loss / c.pri[0].loss) * 100}%` }} /></span>
-                <em>−{p.loss.toFixed(2)}</em>
+        <Panel title="월별 적재량" note="리뷰 원천 · 전자공시">
+          <Legend items={[{ label: '앱 리뷰', color: NAVY }, { label: '전자공시', color: '#e8590c' }]} />
+          <ColumnChart labels={ins.months.map((m: string) => `${m.slice(2, 4)}.${m.slice(5)}`)} series={[{ name: '앱 리뷰', color: NAVY, values: reviewsByMonth }]} dots={{ color: '#e8590c', values: dartByMonth }} digits={0} height={260} width={430} />
+        </Panel>
+        <Panel title="데이터 소스 헬스체크" note="API · 최근 수집">
+          <ul className="dc-src">
+            {p.sources.map((s) => (
+              <li key={s.name}>
+                <i className={`dot ${s.ok ? (s.fresh?.ok ? 'ok' : 'warn') : 'bad'}`} />
+                <div><b>{s.name}</b><small>{s.api}</small></div>
+                <div className="r"><b>{fmt(s.vol)}</b><small>{s.fresh ? s.fresh.label : s.note}</small></div>
               </li>
             ))}
-          </ol>
-          <p className="fi-note">별점 손실 = 빈도 효과 + 성과 효과(업계 대비). 합계 {Math.abs(c.gapStar)}점 격차의 원인.</p>
-        </div>
-      </section>
+          </ul>
+        </Panel>
 
-      <section className="fi-panel">
-        <div className="fi-panel-head"><h3>기관 종합 평판 랭킹</h3><span className="fi-note">고객(리뷰) · 응대 · 수익성(ROE) · 공시 리스크</span></div>
-        <InstitutionTable rows={tbl} />
-      </section>
+        <Panel title="분석 모듈 현황" note="데이터 → 보고서" span={3}>
+          <div className="dc-mods">
+            {modules.map((m, i) => (
+              <Link key={m.href} href={m.href} className="dc-mod">
+                <span className="no">0{i + 1}</span>
+                <span className="ic"><Icon name={m.icon} /></span>
+                <div className="t"><b>{m.name}</b><small>{m.desc}</small></div>
+                <div className="m"><b>{m.metric}</b><small>{m.sub}</small></div>
+                <span className="bi-chip ok">운영 중</span>
+                <code className="dc-code">{m.src}</code>
+              </Link>
+            ))}
+          </div>
+        </Panel>
 
-      <section className="fi-panel">
-        <div className="fi-panel-head"><h3>이슈 피드</h3><span className="fi-note">리뷰 이상탐지 경보 + 제재·해명 공시 (최신순)</span></div>
-        <ul className="fi-feed">
-          {feed.map((f: any, k: number) => (
-            <li key={k} className={f.severity}>
-              <span className={`fi-badge ${f.kind === 'review' ? 'bad' : 'info'}`}>{f.kind === 'review' ? '리뷰 경보' : '공시'}</span>
-              <span className="fi-feed-inst"><i className="sw" style={{ background: INST_COLORS[f.instId] }} />{f.inst}</span>
-              <span className="fi-feed-title">{f.url ? <a href={f.url} target="_blank" rel="noreferrer">{f.title}</a> : f.title}</span>
-              <span className="fi-feed-detail">{f.detail}</span>
-              <time>{f.date}</time>
-            </li>
-          ))}
-        </ul>
-      </section>
+        <Panel title="AI Executive Briefing" note={brief.source === 'gemini' ? `Gemini ${brief.model}` : '규칙 기반 · Gemini 연결 시 AI 생성'} span={2} right={<Link href="/reports" className="dc-more">보고서 열기 →</Link>}>
+          <div className="dc-brief">
+            <b>{brief.headline}</b>
+            <ul>{brief.findings.slice(0, 3).map((f, i) => <li key={i}><span>{f.title}</span><em>{f.evidence}</em></li>)}</ul>
+          </div>
+        </Panel>
+        <Panel title="플랫폼 공통 기능" note="CORE FEATURES">
+          <div className="dc-feat">
+            <div><Icon name="refresh" /><b>자동 수집 스케줄</b><small>일 · 주 · 월 cron</small></div>
+            <div><Icon name="spark" /><b>자동 보고서</b><small>AI 브리핑 · PDF</small></div>
+            <div><Icon name="pulse" /><b>이상징후 탐지</b><small>z-score 경보</small></div>
+            <div><Icon name="hub" /><b>기간별 탐색</b><small>기관 · 월 필터</small></div>
+          </div>
+        </Panel>
 
-      <p className="fi-foot">데이터: Google Play 공개 리뷰 · Apple iTunes · 금감원 금융상품통합비교공시 · OpenDART · 리뷰 수집 {kst(ins.collectedAt)} · 공시 수집 {kst(dart.collectedAt)}</p>
+        <Panel title="System Architecture" note="전체 시스템 설계 구조" span={3}>
+          <div className="dc-arch">
+            <div className="col src"><h5>DATA SOURCES</h5><span>Google Play · iTunes</span><span>금감원 finlife</span><span>OpenDART</span><span>Naver Search · DataLab</span></div>
+            <i className="arr" aria-hidden="true">→</i>
+            <div className="col gh"><h5>GITHUB ACTIONS</h5><span><b>Crawler</b>데이터 수집</span><span><b>ETL</b>정제 · 중복 제거</span><span><b>Analyzer</b>감성 · 통계</span></div>
+            <i className="arr" aria-hidden="true">→</i>
+            <div className="col sb"><h5>SUPABASE</h5><span>Raw Data</span><span>Clean Data</span><span>Analytic Results</span><span>Pipeline Logs</span></div>
+            <i className="arr" aria-hidden="true">→</i>
+            <div className="col ai"><h5>AI ENGINE</h5><span><b>Gemini</b>경영 브리핑</span><span><b>Rules</b>SWOT · 로드맵</span></div>
+            <i className="arr" aria-hidden="true">→</i>
+            <div className="col vc"><h5>VERCEL</h5><span>Main Hub</span><span>분석 대시보드 4종</span><span>Analytics · 모니터링</span></div>
+          </div>
+        </Panel>
+      </div>
     </div>
   );
 }
