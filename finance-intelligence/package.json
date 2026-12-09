@@ -11,7 +11,9 @@
     "typecheck": "tsc --noEmit",
     "collect": "node --no-warnings scripts/collect.mjs",
     "collect:dart": "node --no-warnings scripts/collect-dart.mjs",
+    "collect:reputation": "node --no-warnings scripts/collect-reputation.mjs",
     "analyze": "node scripts/analyze.mjs && node scripts/analyze-insight.mjs && node scripts/analyze-dart.mjs",
+    "analyze:reputation": "node scripts/analyze-reputation.mjs",
     "sync:supabase": "node --no-warnings scripts/sync-supabase.mjs"
   },
   "dependencies": {

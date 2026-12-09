@@ -19,11 +19,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: finance-intelligence/package-lock.json }
       - run: npm ci
-      - name: Google Play 리뷰 · iTunes 평점 · 네이버 검색 수집
+      - name: Google Play 리뷰 · iTunes 평점 수집
         run: npm run collect
-        env:
-          NAVER_CLIENT_ID: ${{ secrets.NAVER_CLIENT_ID }}
-          NAVER_CLIENT_SECRET: ${{ secrets.NAVER_CLIENT_SECRET }}
       - name: 감성 · ABSA · 회귀 · 이상탐지 분석
         run: node scripts/analyze.mjs && node scripts/analyze-insight.mjs
       - name: Supabase 적재 (설정된 경우)

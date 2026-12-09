@@ -5,7 +5,7 @@
 | 경로 | 화면 | 주요 내용 |
 |---|---|---|
 | `/` | Main Hub | AI 브리핑 요약, 핵심 KPI, 모듈 카드, 기관 종합 랭킹, 이슈 피드 |
-| `/reputation` | 우체국 평판 분석 | 월간 인터넷 평판 리포트(월 선택, 이슈 경보, 업무 용어, 버즈, 공시 현황) |
+| `/reputation` | 우체국 평판 분석 | 네이버 뉴스·블로그·카페·지식iN의 우체국 언급 문서 기반 월간 평판 리포트(언급량, 채널, 순평판, 분야별 평판, 키워드, 언론사, 주요 이슈, 리스크 경보, 검색 관심도) |
 | `/app-reviews` | 은행 앱 리뷰 분석 | 감성 비교, ABSA, 핵심동인 회귀, IPA, 격차 요인분해, 이상탐지, 버전 코호트, 응대, 연관규칙 |
 | `/financial-data` | 금감원 데이터 분석 | 상품 금리 순위(실시간), 전자공시 리스크 지수, 이벤트 스터디, 스코어카드 |
 | `/reports` | AI 보고서 | Gemini 경영 브리핑, 실행 과제, SWOT, 로드맵, 고객의 목소리 (인쇄·PDF) |
@@ -52,7 +52,7 @@ GitHub Actions는 저장소 루트의 `.github/workflows/`에 있어야 실행�
 GitHub 저장소 Settings → Secrets and variables → Actions에 등록합니다.
 
 - `DART_API_KEY` (필수)
-- `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET` (선택)
+- `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET` — reputation.yml (네이버 개발자센터 앱에 "검색"·"데이터랩(검색어 트렌드)" API 사용 설정 필요)
 - `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (선택)
 
 워크플로가 `data/*.json`을 커밋하면 Vercel이 자동으로 재배포합니다. Supabase를 쓰려면 `supabase/schema.sql`을 SQL Editor에서 한 번 실행하세요.

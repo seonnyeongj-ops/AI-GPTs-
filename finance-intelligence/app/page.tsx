@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { loadFss } from '@/lib/fss';
 import { getBrief } from '@/lib/gemini';
 import { ins, dart, kst, reviewContext } from '@/lib/analytics';
+import { loadReputation } from '@/lib/reputation';
 import { platformStatus, WORKFLOWS } from '@/lib/platform';
 import { Panel, Legend } from '@/components/kpi/BiFrame';
 import { DonutChart, ColumnChart, BarCell, NAVY } from '@/components/charts/bi';
@@ -18,6 +19,7 @@ export default async function HubPage() {
   const [fss, brief] = await Promise.all([loadFss(), getBrief()]);
   const p = await platformStatus(fss);
   const c = reviewContext();
+  const rep = loadReputation();
   const layers = ['Raw', 'Clean', 'Analysis', 'Monitoring'].map((l) => ({ label: l, value: p.tables.filter((t) => t.layer === l).reduce((s, t) => s + (t.rows ?? 0), 0), color: LAYER_COLOR[l] }));
   const maxRows = Math.max(...p.tables.map((t) => t.rows ?? 0));
   const reviewsByMonth = ins.months.map((_: string, k: number) => ins.insts.reduce((s: number, i: any) => s + ins.monthly[i.id][k].n, 0));
@@ -25,7 +27,7 @@ export default async function HubPage() {
   const healthTxt = p.health === 'ok' ? '전체 정상' : p.health === 'warn' ? '일부 주의' : '점검 필요';
 
   const modules = [
-    { href: '/reputation', icon: 'pulse', name: '우체국 평판 분석', desc: '월간 리포트 · 이슈 경보', metric: `${ins.monthly.post[c.lf].n}건`, sub: `${Number(ins.months[c.lf].slice(5))}월 리뷰`, src: 'trend_metrics' },
+    { href: '/reputation', icon: 'pulse', name: '우체국 평판 분석', desc: '뉴스·블로그·카페 · 이슈 경보', metric: rep ? `${fmt(rep.monthly.at(-2).n)}건` : '대기', sub: rep ? `${Number(rep.months.at(-2).slice(5))}월 언급량` : '네이버 검색 API 권한 대기', src: 'raw_reputation' },
     { href: '/app-reviews', icon: 'chat', name: '5대 은행 앱 리뷰', desc: 'ABSA · 회귀 · IPA', metric: c.post.overall.avgStar.toFixed(2), sub: `우체국 별점 · 업계 ${c.ind.overall.avgStar}`, src: 'topic_results' },
     { href: '/financial-data', icon: 'bank', name: '금감원 공공 데이터', desc: '금리 공시 · 전자공시', metric: fmt(dart.totals.filings), sub: '전자공시 분석', src: 'raw_fss' },
     { href: '/reports', icon: 'spark', name: 'AI 보고서', desc: '경영 브리핑 · 실행 과제', metric: `${brief.actions.length}건`, sub: '실행 과제', src: 'ai_insights' },

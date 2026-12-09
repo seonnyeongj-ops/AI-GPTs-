@@ -1,18 +1,14 @@
-name: reputation · 우체국 평판 월간 스냅샷
+name: reputation · 우체국 인터넷 평판 수집·분석
 on:
-  workflow_run:
-    workflows: ['app-reviews · 은행 앱 리뷰 수집·분석']
-    types: [completed]
   schedule:
-    - cron: '13 0 1 * *'    # 매월 1일 09:13 KST
+    - cron: '7 21 * * *'    # 매일 06:07 KST
   workflow_dispatch:
 concurrency: { group: finance-intelligence-data, cancel-in-progress: false }
 permissions: { contents: write }
 defaults:
   run: { working-directory: finance-intelligence }
 jobs:
-  snapshot:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+  reputation:
     runs-on: ubuntu-latest
     env:
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -20,10 +16,16 @@ jobs:
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - uses: actions/checkout@v4
-        with: { ref: '${{ github.event.workflow_run.head_branch || github.ref_name }}' }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - name: 월간 평판 지표 스냅샷 (data/archive)
+      - name: 네이버 뉴스·블로그·카페·지식iN 수집 (+ 데이터랩)
+        env:
+          NAVER_CLIENT_ID: ${{ secrets.NAVER_CLIENT_ID }}
+          NAVER_CLIENT_SECRET: ${{ secrets.NAVER_CLIENT_SECRET }}
+        run: node --no-warnings scripts/collect-reputation.mjs
+      - name: 평판 분석 (분야 · 감성 · 키워드 · 경보)
+        run: node scripts/analyze-reputation.mjs
+      - name: 월간 스냅샷 (data/archive)
         run: node scripts/snapshot-reputation.mjs
       - name: Supabase 적재 (설정된 경우)
         run: node --no-warnings scripts/sync-supabase.mjs --workflow reputation --status success
@@ -31,6 +33,6 @@ jobs:
         run: |
           git config user.name "fi-data-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add data/archive
-          git commit -m "data: reputation snapshot $(date -u +%F)" || exit 0
+          git add data/reputation-store.json data/reputation.json data/archive
+          git commit -m "data: reputation $(date -u +%F)" || exit 0
           git pull --rebase && git push

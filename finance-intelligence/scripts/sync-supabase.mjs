@@ -40,12 +40,17 @@ try {
       rows += await upsert('raw_fss', d.groups.map((g) => ({ group_id: g.id, name: g.name, filings: g.total, risk_index: g.riskIndex, roa: g.fin?.roa ?? null, roe: g.fin?.roe ?? null, events: g.eventCounts, updated_at: now })), 'group_id');
       message = `공시 ${d.totals.filings}건 분석 결과 적재`;
     } else if (workflow === 'reputation') {
+      const store = await readJson('data/reputation-store.json').catch(() => null);
+      if (store) {
+        const docs = Object.entries(store.docs).map(([id, d]) => ({ id, inst: 'post', source: d.c, date: d.dt ?? d.fs ?? null, title: d.t, url: d.l }));
+        for (let i = 0; i < docs.length; i += 500) rows += await upsert('raw_reputation', docs.slice(i, i + 500), 'id');
+      }
       const dir = await fs.readdir('data/archive').catch(() => []);
       const latest = dir.filter((f) => f.startsWith('reputation-')).sort().at(-1);
       if (latest) {
         const snap = await readJson(`data/archive/${latest}`);
         rows += await upsert('ai_insights', [{ id: latest.replace('.json', ''), kind: 'reputation-snapshot', period: snap.period, payload: snap, created_at: now }], 'id');
-        message = `${snap.period} 평판 스냅샷 적재`;
+        message = `평판 원문 ${store ? Object.keys(store.docs).length : 0}건 · ${snap.period} 스냅샷 적재`;
       }
     }
   }

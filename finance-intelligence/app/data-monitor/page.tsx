@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { loadReputation } from '@/lib/reputation';
 import { ins, dart, summary, fmt, mLabel, freshness, kst, INST_COLORS } from '@/lib/analytics';
 import { loadFss } from '@/lib/fss';
 import { recentPipelineLogs, supabaseConfigured, tableCounts } from '@/lib/supabase';
@@ -12,8 +13,8 @@ export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: '데이터 수집 모니터링' };
 
 const WORKFLOWS = [
-  { file: 'app-reviews.yml', name: '은행 앱 리뷰 수집·분석', cron: '매일 05:37 KST', steps: 'Google Play 리뷰 · iTunes 평점 · 네이버 검색 → 감성·ABSA·회귀·이상탐지 → 커밋 · Supabase', secrets: 'NAVER_CLIENT_ID · NAVER_CLIENT_SECRET (선택)' },
-  { file: 'reputation.yml', name: '우체국 평판 월간 스냅샷', cron: 'app-reviews 완료 후 · 매월 1일 09:13 KST', steps: '완결 월 기관별 평판 지표 → data/archive 이력 · ai_insights', secrets: '없음' },
+  { file: 'app-reviews.yml', name: '은행 앱 리뷰 수집·분석', cron: '매일 05:37 KST', steps: 'Google Play 리뷰 · iTunes 평점 → 감성·ABSA·회귀·이상탐지 → 커밋 · Supabase', secrets: '없음' },
+  { file: 'reputation.yml', name: '우체국 인터넷 평판 수집·분석', cron: '매일 06:07 KST', steps: '네이버 뉴스·블로그·카페·지식iN 수집 → 분야·감성·키워드·경보 분석 → raw_reputation · ai_insights', secrets: 'NAVER_CLIENT_ID · NAVER_CLIENT_SECRET' },
   { file: 'fss-data.yml', name: '금감원 전자공시 수집·분석', cron: '매주 월 07:13 KST', steps: 'OpenDART 공시·재무 → 공시 분류·리스크 지수·이벤트 스터디 → 커밋', secrets: 'DART_API_KEY' },
 ];
 const TABLES = ['raw_reputation', 'raw_app_reviews', 'raw_fss', 'sentiment_results', 'topic_results', 'trend_metrics', 'ai_insights', 'pipeline_logs'];
@@ -22,13 +23,13 @@ export default async function Page() {
   const [fss, logs, counts] = await Promise.all([loadFss(), recentPipelineLogs(15), tableCounts(TABLES)]);
   const frRev = freshness(ins.collectedAt);
   const frDart = freshness(dart.collectedAt, 24 * 8);
-  const hasWeb = summary.method?.hasWeb;
+  const rep = loadReputation();
   const sources = [
     { name: 'Google Play 리뷰', use: '앱 리뷰 본문·별점·버전·답변', how: 'google-play-scraper (일 1회)', last: kst(ins.collectedAt), vol: `${fmt(ins.totals.docs)}건`, state: frRev.ok ? 'ok' : 'warn', note: frRev.ok ? '정상' : `지연 · ${frRev.label}` },
     { name: 'Apple iTunes', use: '스토어 누적 평점', how: 'iTunes Lookup API', last: kst(ins.collectedAt), vol: `${ins.ratings.length}개 기관`, state: frRev.ok ? 'ok' : 'warn', note: frRev.ok ? '정상' : '지연' },
     { name: '금감원 금융상품 공시', use: '예·적금·대출 금리', how: 'finlife Open API (실시간 · 6시간 캐시)', last: fss.ok ? kst(fss.fetchedAt) : '–', vol: fss.ok ? `${fmt(fss.counts.deposit + fss.counts.saving + fss.counts.mortgage + fss.counts.credit)}개 상품` : '–', state: fss.ok ? 'ok' : 'bad', note: fss.ok ? `정상 · ${fss.ms}ms` : fss.error },
     { name: 'OpenDART 전자공시', use: '공시·재무(ROA·ROE)', how: 'OpenDART API (주 1회)', last: kst(dart.collectedAt), vol: `${fmt(dart.totals.filings)}건`, state: frDart.ok ? 'ok' : 'warn', note: frDart.ok ? '정상' : `지연 · ${frDart.label}` },
-    { name: '네이버 검색·데이터랩', use: '뉴스·블로그 평판, 검색 관심도', how: 'Naver Open API', last: hasWeb ? kst(ins.collectedAt) : '–', vol: hasWeb ? '수집' : '0건', state: hasWeb ? 'ok' : 'warn', note: hasWeb ? '정상' : '앱 권한(검색·데이터랩) 확인 필요' },
+    { name: '네이버 검색·데이터랩', use: '우체국 평판(뉴스·블로그·카페·지식iN), 검색 관심도', how: 'Naver Open API', last: rep ? kst(rep.collectedAt) : '–', vol: rep ? `${fmt(rep.totals.docs)}건` : '0건', state: rep ? 'ok' : 'warn', note: rep ? '정상' : '앱 권한(검색·데이터랩) 확인 필요' },
     { name: 'Supabase', use: '원천·결과 저장, 실행 로그', how: 'PostgREST', last: logs.rows[0]?.started_at ? kst(logs.rows[0].started_at) : '–', vol: counts ? `${fmt(counts.reduce((s, x) => s + (x.count ?? 0), 0))}행` : '–', state: supabaseConfigured() ? (logs.ok ? 'ok' : 'warn') : 'off', note: supabaseConfigured() ? (logs.ok ? '연결' : logs.error) : '미연결 · SUPABASE_URL 설정 필요' },
     { name: 'Google Gemini', use: 'AI 경영 브리핑 생성', how: 'Gemini API (일 1회 캐시)', last: '–', vol: '–', state: geminiConfigured() ? 'ok' : 'off', note: geminiConfigured() ? '연결' : '미연결 · GEMINI_API_KEY 설정 필요' },
   ];
