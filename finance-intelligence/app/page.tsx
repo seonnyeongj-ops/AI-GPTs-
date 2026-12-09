@@ -32,7 +32,7 @@ export default async function HubPage() {
   const total12 = sum(o.ingest.reviews) + sum(o.ingest.filings) + sum(o.ingest.mentions);
 
   const nodes: LNode[] = [
-    { id: 's-naver', col: 0, label: 'Naver Search · DataLab', sub: '뉴스 · 블로그 · 카페 · 지식iN', state: ds.reputation.state },
+    { id: 's-naver', col: 0, label: 'Kakao Search · 정책브리핑', sub: '블로그 · 카페 · 웹 · 동영상 · 보도자료', state: ds.reputation.state },
     { id: 's-play', col: 0, label: 'Google Play · iTunes', sub: '앱 리뷰 · 평점', state: 'ok' },
     { id: 's-dart', col: 0, label: 'OpenDART', sub: '전자공시', state: 'ok' },
     { id: 's-fss', col: 0, label: '금감원 finlife', sub: '금융상품 금리 공시', state: ds.fss.state },

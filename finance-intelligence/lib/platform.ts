@@ -9,7 +9,7 @@ import { loadReputation } from './reputation';
 
 export const TABLES = [
   { table: 'raw_app_reviews', layer: 'Raw', desc: '은행 앱 리뷰 원문', source: 'Google Play · iTunes' },
-  { table: 'raw_reputation', layer: 'Raw', desc: '우체국 평판 원문(뉴스·블로그·카페·지식iN)', source: 'Naver Search' },
+  { table: 'raw_reputation', layer: 'Raw', desc: '우체국 평판 원문(블로그·카페·웹·동영상·보도자료)', source: 'Kakao Search' },
   { table: 'raw_fss', layer: 'Raw', desc: '금감원 상품 공시 · 전자공시', source: 'FSS · OpenDART' },
   { table: 'processed_data', layer: 'Clean', desc: '정제 · 업무영역 태깅', source: 'ETL' },
   { table: 'sentiment_results', layer: 'Analysis', desc: '기관별 감성 분석 결과', source: 'Analyzer' },
@@ -66,7 +66,7 @@ export async function platformStatus(fss: any) {
     { name: 'Apple iTunes', api: 'iTunes Lookup API', ok: true, fresh: frRev, vol: ins.ratings.length, note: frRev.ok ? '정상' : '갱신 지연' },
     { name: '금감원 상품 공시', api: 'finlife Open API', ok: fss.ok, fresh: fss.ok ? freshness(fss.fetchedAt) : null, vol: fssProducts, note: fss.ok ? `응답 ${fss.ms}ms` : '조회 실패', ms: fss.ok ? fss.ms : null },
     { name: 'OpenDART 전자공시', api: 'OpenDART API', ok: true, fresh: frDart, vol: dart.totals.filings, note: frDart.ok ? '정상' : '갱신 지연' },
-    { name: '네이버 검색·데이터랩', api: 'Naver Open API', ok: hasWeb, fresh: rep ? freshness(rep.collectedAt) : null, vol: snapshot.raw_reputation, note: rep ? (freshness(rep.collectedAt).ok ? '정상' : '갱신 지연') : '검색 API 권한 대기' },
+    { name: '카카오 검색 · 정책브리핑', api: 'Kakao Daum Search API', ok: hasWeb, fresh: rep ? freshness(rep.collectedAt) : null, vol: snapshot.raw_reputation, note: rep ? (freshness(rep.collectedAt).ok ? '정상' : '갱신 지연') : '검색 API 권한 대기' },
   ];
   const success = sources.filter((s) => s.ok).length;
   const services = [
@@ -128,14 +128,14 @@ export function opsOverview(fss: any, p: Awaited<ReturnType<typeof platformStatu
   };
 
   const datasets: Dataset[] = [
-    mk({ id: 'reputation', name: '우체국 인터넷 평판', table: 'raw_reputation', pipeline: 'reputation.yml', source: 'Naver Search · DataLab', owner: '홍보·리스크', updated: rep?.collectedAt ?? null, slaHours: 36, records: rep?.totals.docs ?? 0, series: mentions, lastIdx: months.length - 2, dashboard: '/reputation', down: rep ? undefined : '네이버 검색 API 권한 없음' }),
+    mk({ id: 'reputation', name: '우체국 인터넷 평판', table: 'raw_reputation', pipeline: 'reputation.yml', source: 'Kakao Search · 정책브리핑', owner: '홍보·리스크', updated: rep?.collectedAt ?? null, slaHours: 36, records: rep?.totals.docs ?? 0, series: mentions, lastIdx: months.length - 2, dashboard: '/reputation', down: rep ? undefined : '네이버 검색 API 권한 없음' }),
     mk({ id: 'app_reviews', name: '은행 앱 리뷰', table: 'raw_app_reviews', pipeline: 'app-reviews.yml', source: 'Google Play · iTunes', owner: '디지털채널', updated: ins.collectedAt, slaHours: 36, records: ins.totals.docs, series: reviews, lastIdx: ins.lastFull, dashboard: '/app-reviews' }),
     mk({ id: 'dart', name: '전자공시', table: 'raw_fss', pipeline: 'fss-data.yml', source: 'OpenDART', owner: '경영기획', updated: dart.collectedAt, slaHours: 24 * 8, records: dart.totals.filings, series: filings, lastIdx: months.length - 2, dashboard: '/financial-data' }),
     mk({ id: 'fss', name: '금융상품 금리 공시', table: 'raw_fss', pipeline: '실시간 API', source: '금감원 finlife', owner: '상품기획', updated: fss.ok ? fss.fetchedAt : null, slaHours: 36, records: fss.ok ? fss.counts.deposit + fss.counts.saving + fss.counts.mortgage + fss.counts.credit : 0, series: [], lastIdx: 0, dashboard: '/financial-data', down: fss.ok ? undefined : 'finlife API 응답 실패' }),
   ];
 
   const incidents: { sev: 'high' | 'mid' | 'low'; title: string; target: string; detail: string; action: string }[] = [];
-  for (const d of datasets) if (d.state === 'bad' || d.state === 'warn') incidents.push({ sev: d.state === 'bad' ? 'high' : 'mid', title: d.issue!, target: d.table, detail: `${d.name} · 최근 적재 ${d.ageLabel}`, action: d.id === 'reputation' ? '네이버 개발자센터 앱에 검색·데이터랩 API 추가' : `${d.pipeline} 실행 상태 확인` });
+  for (const d of datasets) if (d.state === 'bad' || d.state === 'warn') incidents.push({ sev: d.state === 'bad' ? 'high' : 'mid', title: d.issue!, target: d.table, detail: `${d.name} · 최근 적재 ${d.ageLabel}`, action: d.id === 'reputation' ? 'GitHub Secret KAKAO_REST_API_KEY 등록 후 reputation.yml 실행' : `${d.pipeline} 실행 상태 확인` });
   if (!p.live) incidents.push({ sev: 'mid', title: 'Supabase 미연결', target: 'database', detail: '저장소 스냅샷(data/*.json) 모드로 운영 중', action: 'Vercel·GitHub에 SUPABASE_URL · SERVICE_ROLE_KEY 등록' });
   if (!geminiConfigured()) incidents.push({ sev: 'low', title: 'Gemini 미연결', target: 'ai_insights', detail: 'AI 브리핑을 규칙 기반으로 생성 중', action: 'Vercel에 GEMINI_API_KEY 등록' });
 

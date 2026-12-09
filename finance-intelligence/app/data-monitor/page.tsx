@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: '데이터 수집 모니터링' };
 
 const WORKFLOWS = [
   { file: 'app-reviews.yml', name: '은행 앱 리뷰 수집·분석', cron: '매일 05:37 KST', steps: 'Google Play 리뷰 · iTunes 평점 → 감성·ABSA·회귀·이상탐지 → 커밋 · Supabase', secrets: '없음' },
-  { file: 'reputation.yml', name: '우체국 인터넷 평판 수집·분석', cron: '매일 06:07 KST', steps: '네이버 뉴스·블로그·카페·지식iN 수집 → 분야·감성·키워드·경보 분석 → raw_reputation · ai_insights', secrets: 'NAVER_CLIENT_ID · NAVER_CLIENT_SECRET' },
+  { file: 'reputation.yml', name: '우체국 인터넷 평판 수집·분석', cron: '매일 06:07 KST', steps: '카카오 블로그·카페·웹·동영상 + 정책브리핑 보도자료 수집 → 분야·감성·키워드·경보 분석 → raw_reputation · ai_insights', secrets: 'NAVER_CLIENT_ID · NAVER_CLIENT_SECRET' },
   { file: 'fss-data.yml', name: '금감원 전자공시 수집·분석', cron: '매주 월 07:13 KST', steps: 'OpenDART 공시·재무 → 공시 분류·리스크 지수·이벤트 스터디 → 커밋', secrets: 'DART_API_KEY' },
 ];
 const TABLES = ['raw_reputation', 'raw_app_reviews', 'raw_fss', 'sentiment_results', 'topic_results', 'trend_metrics', 'ai_insights', 'pipeline_logs'];
@@ -29,7 +29,7 @@ export default async function Page() {
     { name: 'Apple iTunes', use: '스토어 누적 평점', how: 'iTunes Lookup API', last: kst(ins.collectedAt), vol: `${ins.ratings.length}개 기관`, state: frRev.ok ? 'ok' : 'warn', note: frRev.ok ? '정상' : '지연' },
     { name: '금감원 금융상품 공시', use: '예·적금·대출 금리', how: 'finlife Open API (실시간 · 6시간 캐시)', last: fss.ok ? kst(fss.fetchedAt) : '–', vol: fss.ok ? `${fmt(fss.counts.deposit + fss.counts.saving + fss.counts.mortgage + fss.counts.credit)}개 상품` : '–', state: fss.ok ? 'ok' : 'bad', note: fss.ok ? `정상 · ${fss.ms}ms` : fss.error },
     { name: 'OpenDART 전자공시', use: '공시·재무(ROA·ROE)', how: 'OpenDART API (주 1회)', last: kst(dart.collectedAt), vol: `${fmt(dart.totals.filings)}건`, state: frDart.ok ? 'ok' : 'warn', note: frDart.ok ? '정상' : `지연 · ${frDart.label}` },
-    { name: '네이버 검색·데이터랩', use: '우체국 평판(뉴스·블로그·카페·지식iN), 검색 관심도', how: 'Naver Open API', last: rep ? kst(rep.collectedAt) : '–', vol: rep ? `${fmt(rep.totals.docs)}건` : '0건', state: rep ? 'ok' : 'warn', note: rep ? '정상' : '앱 권한(검색·데이터랩) 확인 필요' },
+    { name: '카카오 검색 · 정책브리핑', use: '우체국 평판(블로그·카페·웹문서·동영상·보도자료)', how: 'Kakao Daum Search API · RSS', last: rep ? kst(rep.collectedAt) : '–', vol: rep ? `${fmt(rep.totals.docs)}건` : '0건', state: rep ? 'ok' : 'warn', note: rep ? '정상' : '앱 권한(검색·데이터랩) 확인 필요' },
     { name: 'Supabase', use: '원천·결과 저장, 실행 로그', how: 'PostgREST', last: logs.rows[0]?.started_at ? kst(logs.rows[0].started_at) : '–', vol: counts ? `${fmt(counts.reduce((s, x) => s + (x.count ?? 0), 0))}행` : '–', state: supabaseConfigured() ? (logs.ok ? 'ok' : 'warn') : 'off', note: supabaseConfigured() ? (logs.ok ? '연결' : logs.error) : '미연결 · SUPABASE_URL 설정 필요' },
     { name: 'Google Gemini', use: 'AI 경영 브리핑 생성', how: 'Gemini API (일 1회 캐시)', last: '–', vol: '–', state: geminiConfigured() ? 'ok' : 'off', note: geminiConfigured() ? '연결' : '미연결 · GEMINI_API_KEY 설정 필요' },
   ];
@@ -52,7 +52,7 @@ export default async function Page() {
       <section className="fi-panel">
         <div className="fi-panel-head"><h3>파이프라인 아키텍처</h3></div>
         <ol className="fi-flowchart">
-          <li><b>수집</b><span>GitHub Actions (cron)</span><small>Play · iTunes · 네이버 · OpenDART</small></li>
+          <li><b>수집</b><span>GitHub Actions (cron)</span><small>Play · iTunes · Kakao · OpenDART</small></li>
           <li><b>적재</b><span>data/*.json · Supabase</span><small>raw_* → 결과 테이블 · pipeline_logs</small></li>
           <li><b>분석</b><span>Node 분석 스크립트</span><small>ABSA · 회귀 · 이상탐지 · 공시 분류</small></li>
           <li><b>AI</b><span>Google Gemini</span><small>경영 브리핑 · 실행 과제</small></li>

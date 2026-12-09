@@ -53,6 +53,7 @@ for (const d of dated) {
   const sk = `${d.c}|${d.src}`; const se = srcBy[k].get(sk) ?? { c: d.c, src: d.src, n: 0, neg: 0 }; se.n++; if (d.s === 'neg') se.neg++; srcBy[k].set(sk, se);
 }
 
+const PRI = { press: 3, web: 2, cafe: 1 }; // 주요 문서 정렬: 보도자료 → 웹문서 → 카페 → 기타
 const pick = (d) => ({ id: d.id, c: d.c, t: d.t, d: d.d.slice(0, 120), l: d.l, dt: d.dt ?? d.fs, src: d.src, s: d.s, topics: d.topics });
 const out = {
   generatedAt: new Date().toISOString(),
@@ -72,16 +73,16 @@ const out = {
     kw: [...kwBy[k]].filter(([, e]) => e.n >= 2).sort((a, b) => b[1].n - a[1].n).slice(0, 40).map(([w, e]) => ({ w, n: e.n, neg: e.neg })),
     sources: [...srcBy[k].values()].sort((a, b) => b.n - a.n).slice(0, 30),
     top: {
-      neg: dated.filter((d) => mIndex[d.m] === k && d.s === 'neg').sort((a, b) => (b.c === 'news') - (a.c === 'news') || (b.dt ?? '').localeCompare(a.dt ?? '')).slice(0, 8).map(pick),
-      pos: dated.filter((d) => mIndex[d.m] === k && d.s === 'pos').sort((a, b) => (b.c === 'news') - (a.c === 'news') || (b.dt ?? '').localeCompare(a.dt ?? '')).slice(0, 8).map(pick),
+      neg: dated.filter((d) => mIndex[d.m] === k && d.s === 'neg').sort((a, b) => (PRI[b.c] ?? 0) - (PRI[a.c] ?? 0) || (b.dt ?? '').localeCompare(a.dt ?? '')).slice(0, 8).map(pick),
+      pos: dated.filter((d) => mIndex[d.m] === k && d.s === 'pos').sort((a, b) => (PRI[b.c] ?? 0) - (PRI[a.c] ?? 0) || (b.dt ?? '').localeCompare(a.dt ?? '')).slice(0, 8).map(pick),
     },
   })),
   trend: store.trend ?? null,
   method: {
-    source: '네이버 검색 API (뉴스·블로그·카페·지식iN), sort=date, 검색어별 최대 1,000건',
+    source: '카카오(다음) 검색 API (블로그·카페·웹문서·동영상) · 정책브리핑 보도자료 RSS',
     relevance: '제목·요약에 우체국·우정사업본부 언급 문서만',
     sentiment: '평판 사전 매칭(제목 2배 가중) 긍정−부정',
-    undated: '카페·지식iN은 게시일 미제공 → 최초 수집일 기준, 첫 수집분은 월별 추이 제외',
+    undated: '게시일 기준 집계 (KST)',
   },
 };
 

@@ -3,6 +3,9 @@ on:
   schedule:
     - cron: '7 21 * * *'    # 매일 06:07 KST
   workflow_dispatch:
+  push:
+    branches: [feature/financial-intelligence-hub]
+    paths: ['finance-intelligence/scripts/*reputation*.mjs', '.github/workflows/reputation.yml']
 concurrency: { group: finance-intelligence-data, cancel-in-progress: false }
 permissions: { contents: write }
 defaults:
@@ -18,10 +21,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - name: 네이버 뉴스·블로그·카페·지식iN 수집 (+ 데이터랩)
+      - name: 카카오 블로그·카페·웹·동영상 + 정책브리핑 보도자료 수집
         env:
-          NAVER_CLIENT_ID: ${{ secrets.NAVER_CLIENT_ID }}
-          NAVER_CLIENT_SECRET: ${{ secrets.NAVER_CLIENT_SECRET }}
+          KAKAO_REST_API_KEY: ${{ secrets.KAKAO_REST_API_KEY }}
         run: node --no-warnings scripts/collect-reputation.mjs
       - name: 평판 분석 (분야 · 감성 · 키워드 · 경보)
         run: node scripts/analyze-reputation.mjs

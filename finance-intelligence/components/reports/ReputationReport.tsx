@@ -8,7 +8,7 @@ import { BiFrame, BiSelect, Panel, Legend, PageHead } from '../kpi/BiFrame';
 const mLabel = (m: string) => `${Number(m.slice(5))}월`;
 const fmt = (n: number | null | undefined) => (n ?? 0).toLocaleString('ko-KR');
 const r1 = (v: number) => Math.round(v * 10) / 10;
-const CH_COLOR: Record<string, string> = { news: '#444ce7', blog: '#8098f9', cafe: '#ef6820', kin: '#98a2b3' };
+const CH_COLOR: Record<string, string> = { press: '#444ce7', web: '#2e90fa', blog: '#8098f9', cafe: '#ef6820', vclip: '#98a2b3' };
 const TREND_COLOR: Record<string, string> = { 우체국: '#ef6820', KB국민: '#f79009', 신한: '#444ce7', 하나: '#12b76a', 우리: '#0ba5ec' };
 const S_COLOR = { pos: '#444ce7', neu: '#d0d5dd', neg: '#f04438' };
 const S_LABEL: Record<string, string> = { pos: '긍정', neu: '중립', neg: '부정' };
@@ -72,8 +72,8 @@ export default function ReputationReport({ data }: { data: any }) {
       return z >= 2 || (mean > 0 && c >= mean * 2) ? { ...t, cnt: c, mean: r1(mean), z: r1(z) } : null;
     }).filter(Boolean).sort((a: any, b: any) => b.z - a.z);
     const heatMax = Math.max(1, ...monthly.flatMap((x: any) => topics.map((t: any) => x.tp[t.id].n)));
-    const news = cur.sources.filter((s: any) => s.c === 'news').slice(0, 10);
-    const comm = cur.sources.filter((s: any) => s.c !== 'news').slice(0, 10);
+    const news = cur.sources.filter((s: any) => s.c === 'press' || s.c === 'web').slice(0, 10);
+    const comm = cur.sources.filter((s: any) => s.c !== 'press' && s.c !== 'web').slice(0, 10);
     const worst = [...topicRows].filter((t: any) => t.n >= 5).sort((a: any, b: any) => (a.net ?? 0) - (b.net ?? 0))[0];
     return { topicRows, alerts, heatMax, news, comm, worst };
   }, [topics, cur, prev, mi, monthly]);
@@ -90,20 +90,20 @@ export default function ReputationReport({ data }: { data: any }) {
     { label: '총 언급량', value: fmt(cur.n), unit: '건', sub: <><Dl v={prev ? pct(cur.n, prev.n) : null} unit="%" /> 전월 대비</> },
     { label: '순평판지수 (NSI)', value: cur.net ?? '–', sub: <><Dl v={prev?.net != null && cur.net != null ? r1(cur.net - prev.net) : null} unit="p" /> 긍정% − 부정%</> },
     { label: '부정 비중', value: cur.negRate ?? '–', unit: '%', sub: <><Dl v={prev?.negRate != null && cur.negRate != null ? r1(cur.negRate - prev.negRate) : null} unit="p" invert /> 전월 대비</> },
-    { label: '뉴스 보도', value: fmt(cur.ch.news), unit: '건', sub: <><Dl v={prev ? pct(cur.ch.news, prev.ch.news) : null} unit="%" /> 전월 대비</> },
+    { label: '커뮤니티 언급', value: fmt((cur.ch.blog ?? 0) + (cur.ch.cafe ?? 0)), unit: '건', sub: <><Dl v={prev ? pct((cur.ch.blog ?? 0) + (cur.ch.cafe ?? 0), (prev.ch.blog ?? 0) + (prev.ch.cafe ?? 0)) : null} unit="%" /> 전월 대비</> },
     { label: '최다 언급 분야', value: top?.n ? top.label : '–', sub: top?.n ? `${fmt(top.n)}건 · 비중 ${r1((top.n / Math.max(1, cur.n)) * 100)}%` : '' },
     { label: '리스크 경보', value: v.alerts.length, unit: '건', sub: v.worst ? `평판 최저 ${v.worst.label}` : '경보 없음', tone: v.alerts.length ? 'down' as const : 'up' as const },
   ];
 
   return (
     <BiFrame eyebrow="분석 · 미디어 모니터링" title="우체국 평판 분석"
-      subtitle={`네이버 뉴스 · 블로그 · 카페 · 지식iN에서 ‘우체국 · 우정사업본부’를 언급한 문서 분석 · ${mm}${partial ? ` 1~${collected.getDate()}일` : ''}`}
+      subtitle={`블로그 · 카페 · 웹문서 · 동영상 · 정부 보도자료에서 ‘우체국 · 우정사업본부’를 언급한 문서 분석 · ${mm}${partial ? ` 1~${collected.getDate()}일` : ''}`}
       tabs={TABS} active={tab} onTab={setTab} filters={filters} kpis={kpis}>
       <div className="bi-grid">
         {tab === 'overview' && <>
           <Panel title="핵심 요약" note={`${mm} · 자동 생성`} span={2}>
             <ul className="rx-sum">
-              <li><span className="rx-k">볼륨</span><p>언급 <b>{fmt(cur.n)}건</b>{prev ? <> — 전월 {fmt(prev.n)}건 대비 <Dl v={pct(cur.n, prev.n)} unit="%" /></> : null}. 뉴스 {fmt(cur.ch.news)} · 블로그 {fmt(cur.ch.blog)} · 카페 {fmt(cur.ch.cafe)} · 지식iN {fmt(cur.ch.kin)}</p></li>
+              <li><span className="rx-k">볼륨</span><p>언급 <b>{fmt(cur.n)}건</b>{prev ? <> — 전월 {fmt(prev.n)}건 대비 <Dl v={pct(cur.n, prev.n)} unit="%" /></> : null}. {channels.map((c: any) => `${c.label} ${fmt(cur.ch[c.id] ?? 0)}`).join(' · ')}</p></li>
               <li><span className="rx-k">감성</span><p>순평판 <b>{cur.net ?? '–'}</b>, 부정 비중 <b>{cur.negRate ?? '–'}%</b>{v.worst ? <> · 평판 최저 분야 <b>{v.worst.label}</b> ({v.worst.net})</> : null}</p></li>
               <li><span className="rx-k">이슈</span><p>최다 언급 <b>{top?.label ?? '–'}</b> · 핵심 키워드 <b>{cur.kw.slice(0, 5).map((k: any) => k.w).join(', ') || '–'}</b></p></li>
             </ul>
@@ -204,15 +204,15 @@ export default function ReputationReport({ data }: { data: any }) {
           <Panel title="채널별 언급 추이" note="월별 문서 수" span={2}>
             <Legend items={channels.map((c: any) => ({ label: c.label, color: CH_COLOR[c.id] }))} />
             <LineChart labels={months.map(mLabel)} width={760} ariaLabel="채널별 월별 언급량"
-              series={channels.map((c: any) => ({ name: c.label, color: CH_COLOR[c.id], bold: c.id === 'news', values: monthly.map((x: any) => x.ch[c.id]) }))} />
+              series={channels.map((c: any) => ({ name: c.label, color: CH_COLOR[c.id], bold: c.id === 'blog', values: monthly.map((x: any) => x.ch[c.id]) }))} />
           </Panel>
           <Panel title="채널 점유율" note={mm}>
             <DonutChart center={fmt(cur.n)} sub="건" parts={channels.map((c: any) => ({ label: c.label, value: cur.ch[c.id], color: CH_COLOR[c.id] }))} />
           </Panel>
-          <Panel title="보도 언론사 Top 10" note={`${mm} · 뉴스`}>
-            {v.news.length ? <HBars labelWidth="36%" color="#444ce7" rows={v.news.map((s: any) => ({ id: s.src, label: s.src, value: s.n }))} unit="건" /> : <p className="bi-empty">해당 월 기사 없음</p>}
+          <Panel title="웹·보도 출처 Top 10" note={`${mm} · 웹문서 · 보도자료`}>
+            {v.news.length ? <HBars labelWidth="36%" color="#444ce7" rows={v.news.map((s: any) => ({ id: s.src, label: s.src, value: s.n }))} unit="건" /> : <p className="bi-empty">해당 월 문서 없음</p>}
           </Panel>
-          <Panel title="커뮤니티 Top 10" note="블로그 · 카페 · 지식iN">
+          <Panel title="커뮤니티 Top 10" note="블로그 · 카페 · 동영상">
             {v.comm.length ? <HBars labelWidth="36%" color="#8098f9" rows={v.comm.map((s: any) => ({ id: `${s.c}${s.src}`, label: s.src, value: s.n }))} unit="건" /> : <p className="bi-empty">해당 월 문서 없음</p>}
           </Panel>
           <Panel title="매체별 부정 비율" note="언급 5건 이상 출처">
@@ -229,10 +229,10 @@ export default function ReputationReport({ data }: { data: any }) {
         </>}
 
         {tab === 'docs' && <>
-          <Panel title="주요 부정 이슈" note={`${mm} · 뉴스 우선 · 최신순 · 제목 클릭 시 원문`} span={3}>
+          <Panel title="주요 부정 이슈" note={`${mm} · 보도자료·웹문서 우선 · 최신순 · 제목 클릭 시 원문`} span={3}>
             <DocTable docs={cur.top.neg} channels={channels} topics={topics} />
           </Panel>
-          <Panel title="주요 긍정 이슈" note={`${mm} · 뉴스 우선 · 최신순`} span={3}>
+          <Panel title="주요 긍정 이슈" note={`${mm} · 보도자료·웹문서 우선 · 최신순`} span={3}>
             <DocTable docs={cur.top.pos} channels={channels} topics={topics} />
           </Panel>
         </>}
@@ -245,16 +245,16 @@ export default function ReputationReport({ data }: { data: any }) {
 /** 수집 전 상태 */
 export function ReputationPending() {
   const steps: [string, string, string][] = [
-    ['네이버 개발자센터 앱 권한', '내 애플리케이션 › API 설정 › 사용 API에 ‘검색’ · ‘데이터랩(검색어트렌드)’ 추가', 'warn'],
-    ['GitHub Secrets', 'NAVER_CLIENT_ID · NAVER_CLIENT_SECRET 등록', 'off'],
+    ['카카오 REST API 키 발급', 'developers.kakao.com › 내 애플리케이션 › 앱 추가 › 앱 키 › REST API 키', 'warn'],
+    ['GitHub Secret 등록', 'Settings › Secrets and variables › Actions › KAKAO_REST_API_KEY', 'off'],
     ['첫 수집 실행', 'reputation.yml 수동 실행(workflow_dispatch) → data/reputation.json 생성', 'off'],
   ];
   return (
     <div className="bi">
-      <PageHead eyebrow="분석 · 미디어 모니터링" title="우체국 평판 분석" subtitle="네이버 뉴스 · 블로그 · 카페 · 지식iN에서 ‘우체국 · 우정사업본부’ 언급 문서를 수집해 분석합니다" />
+      <PageHead eyebrow="분석 · 미디어 모니터링" title="우체국 평판 분석" subtitle="블로그 · 카페 · 웹문서 · 동영상 · 정부 보도자료에서 ‘우체국 · 우정사업본부’ 언급 문서를 수집해 분석합니다" />
       <section className="ops-banner warn">
         <span className="ops-banner-ic">!</span>
-        <div className="ops-banner-t"><b>수집 대기 — 데이터 소스 권한이 필요합니다</b><small>네이버 검색 API가 ‘Scope Status Invalid(024)’로 응답하고 있습니다</small></div>
+        <div className="ops-banner-t"><b>수집 대기 — 데이터 소스 권한이 필요합니다</b><small>카카오(다음) 검색 API 키를 GitHub Secret으로 등록하면 수집이 시작됩니다</small></div>
       </section>
       <div className="bi-grid">
         <Panel title="연결 절차" note="완료 후 매일 06:07 자동 수집" span={2}>
@@ -262,11 +262,11 @@ export function ReputationPending() {
             {steps.map(([t, d, s], i) => <li key={t}><span className={`n ${s}`}>{i + 1}</span><div><b>{t}</b><small>{d}</small></div><span className={`bi-chip ${s}`}>{s === 'warn' ? '조치 필요' : '대기'}</span></li>)}
           </ol>
         </Panel>
-        <Panel title="수집 범위" note="검색어 18종 · 4개 채널">
+        <Panel title="수집 범위" note="검색어 18종 · 5개 채널">
           <ul className="ops-list">
-            <li><div className="t"><b>채널</b><small>뉴스 · 블로그 · 카페 · 지식iN</small></div></li>
+            <li><div className="t"><b>채널</b><small>블로그 · 카페 · 웹문서 · 동영상 (카카오 검색) · 보도자료 (정책브리핑)</small></div></li>
             <li><div className="t"><b>분야</b><small>예금·적금 · 보험 · 카드 · 디지털 · 우편·택배 · 창구 · 사칭사기 · 사회공헌 · 경영정책</small></div></li>
-            <li><div className="t"><b>보조 지표</b><small>데이터랩 검색 관심도 (우체국 vs 4대 은행)</small></div></li>
+            <li><div className="t"><b>비용</b><small>카카오 검색 API 무료 쿼터 내 운영 (일 1회 수집)</small></div></li>
           </ul>
         </Panel>
       </div>

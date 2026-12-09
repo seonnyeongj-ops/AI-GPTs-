@@ -2,7 +2,7 @@ export type NavItem = { href: string; label: string; desc: string; icon: string 
 export const NAV: { group: string; items: NavItem[] }[] = [
   { group: '플랫폼', items: [{ href: '/', label: 'Main Hub', desc: '데이터 플랫폼 운영 현황', icon: 'db' }] },
   { group: '분석', items: [
-    { href: '/reputation', label: '우체국 평판 분석', desc: '뉴스·블로그·카페 언급 · 평판 경보', icon: 'news' },
+    { href: '/reputation', label: '우체국 평판 분석', desc: '블로그·카페·웹·보도자료 언급 · 평판 경보', icon: 'news' },
     { href: '/app-reviews', label: '은행 앱 리뷰 분석', desc: '우체국 vs 5대 은행 고객 리뷰', icon: 'chat' },
     { href: '/financial-data', label: '금감원 데이터 분석', desc: '금융상품 금리 공시 · 전자공시', icon: 'bank' },
   ] },

@@ -12,7 +12,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   const rep = loadReputation();
   const frRep = rep ? freshness(rep.collectedAt) : null;
   const status = [
-    { label: '평판 수집', state: frRep ? (frRep.ok ? 'ok' : 'warn') : 'off', note: frRep ? frRep.label : '권한 대기' },
+    { label: '평판 수집', state: frRep ? (frRep.ok ? 'ok' : 'warn') : 'off', note: frRep ? frRep.label : '키 등록 대기' },
     { label: '리뷰 수집', state: fr.ok ? 'ok' : 'warn', note: fr.label },
     { label: '금감원 API', state: process.env.FSS_API_KEY && process.env.DART_API_KEY ? 'ok' : 'warn', note: process.env.FSS_API_KEY && process.env.DART_API_KEY ? '연결' : '키 필요' },
     { label: 'Supabase', state: supabaseConfigured() ? 'ok' : 'off', note: supabaseConfigured() ? '연결' : '미연결' },
