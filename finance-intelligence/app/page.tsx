@@ -58,7 +58,7 @@ export default async function HubPage() {
 
   const modules = [
     { href: '/reputation', icon: 'news', name: '우체국 평판 분석', src: 'raw_reputation', d: ds.reputation,
-      metric: o.rep ? fmt(o.rep.monthly.at(-2).n) : '—', unit: o.rep ? '건' : '', sub: o.rep ? `${label(o.rep.months.at(-2))} 웹 언급량` : '수집 대기 · 네이버 API 권한 필요' },
+      metric: o.rep ? fmt(o.rep.monthly.at(-2).n) : '—', unit: o.rep ? '건' : '', sub: o.rep ? `${label(o.rep.months.at(-2))} 웹 언급량` : '수집 대기 · 카카오 API 키 등록 필요' },
     { href: '/app-reviews', icon: 'chat', name: '은행 앱 리뷰 분석', src: 'raw_app_reviews', d: ds.app_reviews,
       metric: c.post.overall.avgStar.toFixed(2), unit: '점', sub: `우체국 평균 별점 · 5대 은행 ${c.ind.overall.avgStar}점` },
     { href: '/financial-data', icon: 'bank', name: '금감원 데이터 분석', src: 'raw_fss', d: ds.dart,

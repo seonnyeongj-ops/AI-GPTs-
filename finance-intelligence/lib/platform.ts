@@ -128,7 +128,7 @@ export function opsOverview(fss: any, p: Awaited<ReturnType<typeof platformStatu
   };
 
   const datasets: Dataset[] = [
-    mk({ id: 'reputation', name: '우체국 인터넷 평판', table: 'raw_reputation', pipeline: 'reputation.yml', source: 'Kakao Search · 정책브리핑', owner: '홍보·리스크', updated: rep?.collectedAt ?? null, slaHours: 36, records: rep?.totals.docs ?? 0, series: mentions, lastIdx: months.length - 2, dashboard: '/reputation', down: rep ? undefined : '네이버 검색 API 권한 없음' }),
+    mk({ id: 'reputation', name: '우체국 인터넷 평판', table: 'raw_reputation', pipeline: 'reputation.yml', source: 'Kakao Search · 정책브리핑', owner: '홍보·리스크', updated: rep?.collectedAt ?? null, slaHours: 36, records: rep?.totals.docs ?? 0, series: mentions, lastIdx: months.length - 2, dashboard: '/reputation', down: rep ? undefined : '카카오 API 키 미등록' }),
     mk({ id: 'app_reviews', name: '은행 앱 리뷰', table: 'raw_app_reviews', pipeline: 'app-reviews.yml', source: 'Google Play · iTunes', owner: '디지털채널', updated: ins.collectedAt, slaHours: 36, records: ins.totals.docs, series: reviews, lastIdx: ins.lastFull, dashboard: '/app-reviews' }),
     mk({ id: 'dart', name: '전자공시', table: 'raw_fss', pipeline: 'fss-data.yml', source: 'OpenDART', owner: '경영기획', updated: dart.collectedAt, slaHours: 24 * 8, records: dart.totals.filings, series: filings, lastIdx: months.length - 2, dashboard: '/financial-data' }),
     mk({ id: 'fss', name: '금융상품 금리 공시', table: 'raw_fss', pipeline: '실시간 API', source: '금감원 finlife', owner: '상품기획', updated: fss.ok ? fss.fetchedAt : null, slaHours: 36, records: fss.ok ? fss.counts.deposit + fss.counts.saving + fss.counts.mortgage + fss.counts.credit : 0, series: [], lastIdx: 0, dashboard: '/financial-data', down: fss.ok ? undefined : 'finlife API 응답 실패' }),
