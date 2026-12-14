@@ -1,15 +1,23 @@
-// 우체국 인터넷 평판 분석 설정 — 카카오(다음) 검색 API(블로그·카페·웹문서·동영상) + 정책브리핑 보도자료
+// 우체국 인터넷 평판 분석 설정 — 구글 뉴스 RSS(검색) + 언론사 공식 RSS + 정책브리핑 보도자료 RSS
 // 앱 리뷰·금감원 데이터는 쓰지 않음 (각각 /app-reviews, /financial-data 담당)
+// ※ 구글 뉴스 RSS는 비상업적 용도 조건 → 내부 분석용으로만 사용
+// ※ 포털 검색결과 화면 스크래핑은 약관·robots.txt 위반이라 사용하지 않음
 
 export const CHANNELS = [
-  { id: 'blog', label: '블로그', api: 'blog', size: 50, maxPage: 50 },
-  { id: 'cafe', label: '카페', api: 'cafe', size: 50, maxPage: 50 },
-  { id: 'web', label: '웹문서', api: 'web', size: 50, maxPage: 50 },
-  { id: 'vclip', label: '동영상', api: 'vclip', size: 30, maxPage: 15 },
-  { id: 'press', label: '보도자료', api: null },
+  { id: 'news', label: '뉴스 기사' },     // 구글 뉴스 RSS 검색 (언론사 전반)
+  { id: 'media', label: '언론사 RSS' },   // 언론사 공식 RSS 피드
+  { id: 'press', label: '보도자료' },     // 정책브리핑 (우정사업본부 = 과기정통부 소속)
 ];
 
-// 정책브리핑 RSS (우정사업본부 = 과학기술정보통신부 소속). 실패해도 나머지 수집은 계속
+export const GNEWS = 'https://news.google.com/rss/search';
+export const MEDIA_FEEDS = [
+  ['연합뉴스', 'https://www.yna.co.kr/rss/economy.xml'],
+  ['연합뉴스', 'https://www.yna.co.kr/rss/society.xml'],
+  ['한국경제', 'https://www.hankyung.com/feed/economy'],
+  ['매일경제', 'https://www.mk.co.kr/rss/30100041/'],
+  ['동아일보', 'https://rss.donga.com/economy.xml'],
+  ['뉴시스', 'https://www.newsis.com/RSS/economy.xml'],
+];
 export const PRESS_FEEDS = ['https://www.korea.kr/rss/dept_msit.xml'];
 
 // 검색어: 우체국 금융·우편 사업 전반 (결과는 '우체국·우정' 언급 문서만 남김)
@@ -30,6 +38,7 @@ export const TOPICS = [
   { id: 'digital', label: '디지털·앱', re: /앱|어플|스마트\s?뱅킹|인터넷\s?뱅킹|모바일|인증|접속|전산/ },
   { id: 'parcel', label: '우편·택배', re: /택배|소포|등기|배송|배달|우편|ems|집배원|우표/i },
   { id: 'branch', label: '창구·서비스', re: /창구|지점|방문|직원|대기|영업\s?시간|민원|친절|응대/ },
+  { id: 'security', label: '개인정보·보안', re: /해킹|개인\s?정보|유출|보안|명의\s?도용|침해|랜섬/ },
   { id: 'fraud', label: '사칭·금융사기', re: /보이스\s?피싱|사칭|스미싱|피싱|사기|금융\s?사기/ },
   { id: 'csr', label: '사회공헌', re: /기부|나눔|봉사|후원|장학|사회\s?공헌|취약\s?계층|복지/ },
   { id: 'policy', label: '경영·정책', re: /우정사업본부|과기정통부|과학기술정보통신부|국정\s?감사|국감|적자|구조\s?조정|폐국|민영화|노조|파업|예산|본부장|정책/ },

@@ -23,14 +23,19 @@ const mIndex = Object.fromEntries(months.map((m, i) => [m, i]));
 
 // 감성: 긍정·부정 사전 매칭 수 차이 (제목 가중 2배)
 const count = (re, s) => (s.match(new RegExp(re.source, 'g')) || []).length;
+// 예방·홍보 기사('보이스피싱 피해 예방 캠페인' 등)는 범죄 단어가 있어도 부정이 아님 → 사기 관련 부정어를 빼고 긍정 1점
+const PREVENT = /예방|근절|차단|막는다|막아|막았|캠페인|홍보|협약|교육|안내|주의\s?당부|지킴이|수호/;
+const FRAUD_NEG = /사기|보이스\s?피싱|스미싱|피싱|피해/g;
 const sentiment = (d) => {
-  const s = count(POS, d.t) * 2 + count(POS, d.d) - (count(NEG, d.t) * 2 + count(NEG, d.d));
+  const prev = PREVENT.test(d.t);
+  const clean = (x) => (prev ? x.replace(FRAUD_NEG, '') : x);
+  const s = count(POS, d.t) * 2 + count(POS, d.d) + (prev ? 1 : 0) - (count(NEG, clean(d.t)) * 2 + count(NEG, clean(d.d)));
   return s > 0 ? 'pos' : s < 0 ? 'neg' : 'neu';
 };
 const josa = /(으로부터|에서는|으로는|에게서|이라는|라는|에서|에게|으로|부터|까지|처럼|보다|이나|이며|하고|했다|한다|하는|하며|해서|했던|이다|입니다|은|는|이|가|을|를|에|의|로|와|과|도|만|들)$/;
 const tokens = (s) => [...new Set(s.replace(/[^가-힣A-Za-z0-9 ]/g, ' ').split(/\s+/)
   .map((w) => w.replace(josa, ''))
-  .filter((w) => w.length >= 2 && w.length <= 10 && !/^\d+$/.test(w) && !STOP.has(w) && !POS.test(w) && !NEG.test(w)))];
+  .filter((w) => w.length >= 2 && w.length <= 10 && !/^\d+$/.test(w) && !/^\d+(년|월|일|명|만|억|원|건|시간|만명|개)$/.test(w) && !/^(우체국|우정)/.test(w) && !STOP.has(w) && !POS.test(w) && !NEG.test(w)))];
 
 const docs = Object.entries(store.docs).map(([id, d]) => {
   const text = `${d.t} ${d.d}`;
@@ -53,7 +58,7 @@ for (const d of dated) {
   const sk = `${d.c}|${d.src}`; const se = srcBy[k].get(sk) ?? { c: d.c, src: d.src, n: 0, neg: 0 }; se.n++; if (d.s === 'neg') se.neg++; srcBy[k].set(sk, se);
 }
 
-const PRI = { press: 3, web: 2, cafe: 1 }; // 주요 문서 정렬: 보도자료 → 웹문서 → 카페 → 기타
+const PRI = { press: 3, media: 2, news: 1 }; // 주요 문서 정렬: 보도자료 → 언론사 RSS → 뉴스 검색
 const pick = (d) => ({ id: d.id, c: d.c, t: d.t, d: d.d.slice(0, 120), l: d.l, dt: d.dt ?? d.fs, src: d.src, s: d.s, topics: d.topics });
 const out = {
   generatedAt: new Date().toISOString(),
@@ -71,6 +76,7 @@ const out = {
     net: x.n ? r1(((x.pos - x.neg) / x.n) * 100) : null,
     negRate: x.n ? r1((x.neg / x.n) * 100) : null,
     kw: [...kwBy[k]].filter(([, e]) => e.n >= 2).sort((a, b) => b[1].n - a[1].n).slice(0, 40).map(([w, e]) => ({ w, n: e.n, neg: e.neg })),
+    nSrc: new Set([...srcBy[k].values()].map((e) => e.src)).size,
     sources: [...srcBy[k].values()].sort((a, b) => b.n - a.n).slice(0, 30),
     top: {
       neg: dated.filter((d) => mIndex[d.m] === k && d.s === 'neg').sort((a, b) => (PRI[b.c] ?? 0) - (PRI[a.c] ?? 0) || (b.dt ?? '').localeCompare(a.dt ?? '')).slice(0, 8).map(pick),
@@ -79,9 +85,9 @@ const out = {
   })),
   trend: store.trend ?? null,
   method: {
-    source: '카카오(다음) 검색 API (블로그·카페·웹문서·동영상) · 정책브리핑 보도자료 RSS',
-    relevance: '제목·요약에 우체국·우정사업본부 언급 문서만',
-    sentiment: '평판 사전 매칭(제목 2배 가중) 긍정−부정',
+    source: '구글 뉴스 RSS(검색) · 언론사 공식 RSS · 정책브리핑 보도자료 RSS',
+    relevance: '제목·요약에 우체국·우정사업본부 언급 기사만 · 동일 제목 중복 제거',
+    sentiment: '평판 사전 매칭(제목 기준) 긍정−부정',
     undated: '게시일 기준 집계 (KST)',
   },
 };

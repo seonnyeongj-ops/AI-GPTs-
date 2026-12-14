@@ -32,7 +32,7 @@ export default async function HubPage() {
   const total12 = sum(o.ingest.reviews) + sum(o.ingest.filings) + sum(o.ingest.mentions);
 
   const nodes: LNode[] = [
-    { id: 's-naver', col: 0, label: 'Kakao Search · 정책브리핑', sub: '블로그 · 카페 · 웹 · 동영상 · 보도자료', state: ds.reputation.state },
+    { id: 's-naver', col: 0, label: '뉴스 RSS · 정책브리핑', sub: '구글 뉴스 · 언론사 RSS · 보도자료', state: ds.reputation.state },
     { id: 's-play', col: 0, label: 'Google Play · iTunes', sub: '앱 리뷰 · 평점', state: 'ok' },
     { id: 's-dart', col: 0, label: 'OpenDART', sub: '전자공시', state: 'ok' },
     { id: 's-fss', col: 0, label: '금감원 finlife', sub: '금융상품 금리 공시', state: ds.fss.state },
@@ -58,7 +58,7 @@ export default async function HubPage() {
 
   const modules = [
     { href: '/reputation', icon: 'news', name: '우체국 평판 분석', src: 'raw_reputation', d: ds.reputation,
-      metric: o.rep ? fmt(o.rep.monthly.at(-2).n) : '—', unit: o.rep ? '건' : '', sub: o.rep ? `${label(o.rep.months.at(-2))} 웹 언급량` : '수집 대기 · 카카오 API 키 등록 필요' },
+      metric: o.rep ? fmt(o.rep.monthly.at(-2).n) : '—', unit: o.rep ? '건' : '', sub: o.rep ? `${label(o.rep.months.at(-2))} 뉴스 보도량` : '수집 대기 · reputation.yml 실행 필요' },
     { href: '/app-reviews', icon: 'chat', name: '은행 앱 리뷰 분석', src: 'raw_app_reviews', d: ds.app_reviews,
       metric: c.post.overall.avgStar.toFixed(2), unit: '점', sub: `우체국 평균 별점 · 5대 은행 ${c.ind.overall.avgStar}점` },
     { href: '/financial-data', icon: 'bank', name: '금감원 데이터 분석', src: 'raw_fss', d: ds.dart,
