@@ -13,12 +13,12 @@ export const GNEWS = 'https://news.google.com/rss/search';
 export const MEDIA_FEEDS = [
   ['연합뉴스', 'https://www.yna.co.kr/rss/economy.xml'],
   ['연합뉴스', 'https://www.yna.co.kr/rss/society.xml'],
-  ['한국경제', 'https://www.hankyung.com/feed/economy'],
   ['매일경제', 'https://www.mk.co.kr/rss/30100041/'],
   ['동아일보', 'https://rss.donga.com/economy.xml'],
   ['뉴시스', 'https://www.newsis.com/RSS/economy.xml'],
 ];
-export const PRESS_FEEDS = ['https://www.korea.kr/rss/dept_msit.xml'];
+// 정책브리핑 보도자료 전체 피드 → 우체국·우정사업본부 언급만 남김
+export const PRESS_FEEDS = ['https://www.korea.kr/rss/pressrelease.xml', 'https://www.korea.kr/rss/policy.xml'];
 
 // 검색어: 우체국 금융·우편 사업 전반 (결과는 '우체국·우정' 언급 문서만 남김)
 export const QUERIES = [
