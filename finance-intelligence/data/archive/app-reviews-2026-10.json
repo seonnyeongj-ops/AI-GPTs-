@@ -1,0 +1,195 @@
+{
+  "period": "2026-10",
+  "createdAt": "2026-12-09T07:50:47.068Z",
+  "collectedAt": "2026-11-20T00:55:31.329Z",
+  "institutions": [
+    {
+      "id": "post",
+      "name": "우체국",
+      "reviews": 27,
+      "avgStar": 2.37,
+      "negRate": 59.3,
+      "net": -25.9,
+      "alerts": [
+        {
+          "id": "ekyc",
+          "label": "비대면 본인확인",
+          "cur": 44.4,
+          "mean": 8.6,
+          "z": 5.92,
+          "cnt": 12
+        }
+      ]
+    },
+    {
+      "id": "kb",
+      "name": "KB국민",
+      "reviews": 496,
+      "avgStar": 4.18,
+      "negRate": 18.1,
+      "net": 62.1,
+      "alerts": [
+        {
+          "id": "security",
+          "label": "보안프로그램·단말환경",
+          "cur": 1.2,
+          "mean": 0.1,
+          "z": 8.34,
+          "cnt": 6
+        },
+        {
+          "id": "product",
+          "label": "예적금·대출 상품",
+          "cur": 0.8,
+          "mean": 0.3,
+          "z": 1.38,
+          "cnt": 4
+        }
+      ]
+    },
+    {
+      "id": "shinhan",
+      "name": "신한",
+      "reviews": 377,
+      "avgStar": 2.79,
+      "negRate": 52,
+      "net": -9.3,
+      "alerts": [
+        {
+          "id": "security",
+          "label": "보안프로그램·단말환경",
+          "cur": 11.7,
+          "mean": 0.4,
+          "z": 31.45,
+          "cnt": 44
+        }
+      ]
+    },
+    {
+      "id": "hana",
+      "name": "하나",
+      "reviews": 148,
+      "avgStar": 2.55,
+      "negRate": 57.4,
+      "net": -23.6,
+      "alerts": [
+        {
+          "id": "security",
+          "label": "보안프로그램·단말환경",
+          "cur": 3.4,
+          "mean": 0,
+          "z": 3.38,
+          "cnt": 5
+        },
+        {
+          "id": "contact",
+          "label": "고객센터·상담",
+          "cur": 4.1,
+          "mean": 2,
+          "z": 2.11,
+          "cnt": 6
+        }
+      ]
+    },
+    {
+      "id": "woori",
+      "name": "우리",
+      "reviews": 121,
+      "avgStar": 2.24,
+      "negRate": 66.1,
+      "net": -38.8,
+      "alerts": [
+        {
+          "id": "security",
+          "label": "보안프로그램·단말환경",
+          "cur": 7.4,
+          "mean": 0.9,
+          "z": 7.6,
+          "cnt": 9
+        },
+        {
+          "id": "stability",
+          "label": "앱 안정성",
+          "cur": 11.6,
+          "mean": 6.5,
+          "z": 2.96,
+          "cnt": 14
+        },
+        {
+          "id": "contact",
+          "label": "고객센터·상담",
+          "cur": 6.6,
+          "mean": 3.2,
+          "z": 1.42,
+          "cnt": 8
+        }
+      ]
+    },
+    {
+      "id": "nh",
+      "name": "NH농협",
+      "reviews": 152,
+      "avgStar": 2.63,
+      "negRate": 57.9,
+      "net": -20.4,
+      "alerts": [
+        {
+          "id": "product",
+          "label": "예적금·대출 상품",
+          "cur": 2.6,
+          "mean": 0.6,
+          "z": 4.77,
+          "cnt": 4
+        }
+      ]
+    }
+  ],
+  "priorities": [
+    {
+      "id": "ekyc",
+      "label": "비대면 본인확인",
+      "loss": 0.14,
+      "share": 12,
+      "indShare": 4.3
+    },
+    {
+      "id": "speed",
+      "label": "속도·성능",
+      "loss": 0.12,
+      "share": 9,
+      "indShare": 7.4
+    },
+    {
+      "id": "ui",
+      "label": "화면·UI",
+      "loss": 0.05,
+      "share": 5.2,
+      "indShare": 10.1
+    },
+    {
+      "id": "transfer",
+      "label": "이체·송금",
+      "loss": 0.05,
+      "share": 9.8,
+      "indShare": 6.3
+    },
+    {
+      "id": "product",
+      "label": "예적금·대출 상품",
+      "loss": 0.04,
+      "share": 4.9,
+      "indShare": 2
+    }
+  ],
+  "whatIf": {
+    "ids": [
+      "ekyc",
+      "speed",
+      "ui"
+    ],
+    "before": 2.59,
+    "after": 2.9,
+    "industry": 3.28,
+    "explained": 0.48
+  }
+}

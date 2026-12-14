@@ -1,0 +1,39 @@
+name: reputation · 우체국 인터넷 평판 수집·분석
+on:
+  schedule:
+    - cron: '7 21 * * *'    # 매일 06:07 KST
+  workflow_dispatch:
+  push:
+    branches: [feature/financial-intelligence-hub]
+    paths: ['finance-intelligence/scripts/*reputation*.mjs', '.github/workflows/reputation.yml']
+concurrency: { group: finance-intelligence-data, cancel-in-progress: false }
+permissions: { contents: write }
+defaults:
+  run: { working-directory: finance-intelligence }
+jobs:
+  reputation:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: 뉴스 기사 수집 (구글 뉴스 RSS · 언론사 RSS · 정책브리핑)
+        run: node --no-warnings scripts/collect-reputation.mjs
+      - name: 평판 분석 (분야 · 감성 · 키워드 · 경보)
+        run: node scripts/analyze-reputation.mjs
+      - name: 월간 스냅샷 (data/archive)
+        run: node scripts/snapshot-reputation.mjs
+      - name: Supabase 적재 (설정된 경우)
+        run: node --no-warnings scripts/sync-supabase.mjs --workflow reputation --status success
+      - name: 결과 커밋
+        run: |
+          git config user.name "fi-data-bot"
+          git config user.email "actions@users.noreply.github.com"
+          for f in data/reputation-store.json data/reputation.json data/archive; do if [ -e "$f" ]; then git add "$f"; fi; done
+          git diff --cached --quiet && { echo "변경 없음 → 커밋 생략"; exit 0; }
+          git commit -m "data: reputation $(date -u +%F)" || exit 0
+          git pull --rebase && git push
