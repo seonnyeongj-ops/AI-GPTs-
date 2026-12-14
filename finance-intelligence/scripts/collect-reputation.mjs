@@ -1,9 +1,9 @@
-// 우체국 인터넷 평판 원문 수집 — 구글 뉴스 RSS(검색) + 언론사 공식 RSS + 정책브리핑 보도자료 RSS
+// 우체국 인터넷 평판 원문 수집 — 구글 뉴스 RSS(검색, 정책브리핑 site:korea.kr 포함) + 언론사 공식 RSS
 // 결과는 data/reputation-store.json 에 누적 (기사 제목 기준 중복 제거). API 키 불필요.
 // 첫 실행(또는 --backfill): 최근 12개월을 반월 단위로 검색해 채움 / 이후: 최근 3일만 검색
 import fs from 'node:fs/promises';
 import crypto from 'node:crypto';
-import { GNEWS, MEDIA_FEEDS, PRESS_FEEDS, QUERIES, RELEVANT, MONTHS } from './reputation-config.mjs';
+import { GNEWS, MEDIA_FEEDS, PRESS_QUERIES, PRESS_EXCLUDE, QUERIES, RELEVANT, MONTHS } from './reputation-config.mjs';
 
 const STORE = new URL('../data/reputation-store.json', import.meta.url);
 const UA = { 'User-Agent': 'Mozilla/5.0 (compatible; fin-intelligence-rss/1.0)' };
@@ -61,42 +61,49 @@ function keep(ch, { title, desc, link, dt, src, q }) {
   return !prev;
 }
 
-// 1) 구글 뉴스 RSS 검색
-const windows = [];
-if (backfill) {
+// 1) 구글 뉴스 RSS 검색 (뉴스 기사 + 정책브리핑 site:korea.kr)
+const windowsFor = (full) => {
+  if (!full) return ['when:3d'];
+  const w = [];
   for (let d = new Date(since); d < new Date(); d.setMonth(d.getMonth() + 1)) {
     const y = d.getFullYear(), m = d.getMonth();
     const a = new Date(Date.UTC(y, m, 1)), mid = new Date(Date.UTC(y, m, 16)), z = new Date(Date.UTC(y, m + 1, 1));
-    windows.push(`after:${ymd(new Date(+a - 864e5))} before:${ymd(mid)}`, `after:${ymd(new Date(+mid - 864e5))} before:${ymd(z)}`);
+    w.push(`after:${ymd(new Date(+a - 864e5))} before:${ymd(mid)}`, `after:${ymd(new Date(+mid - 864e5))} before:${ymd(z)}`);
   }
-} else windows.push('when:3d');
-console.log(`[reputation] 구글 뉴스 검색: ${QUERIES.length}개 검색어 × ${windows.length}개 기간${backfill ? ' (백필)' : ''}`);
-for (const q of QUERIES) {
+  return w;
+};
+const pressBackfill = backfill || !Object.values(store.docs).some((d) => d.c === 'press');
+const jobs = [
+  ...QUERIES.map((q) => ({ ch: 'news', q, windows: windowsFor(backfill) })),
+  ...PRESS_QUERIES.map((q) => ({ ch: 'press', q, windows: windowsFor(pressBackfill) })),
+];
+console.log(`[reputation] 구글 뉴스 검색: 뉴스 ${QUERIES.length}개 · 보도자료 ${PRESS_QUERIES.length}개 검색어${backfill ? ' (백필)' : pressBackfill ? ' (보도자료 백필)' : ''}`);
+for (const { ch, q, windows } of jobs) {
   for (const w of windows) {
     const url = `${GNEWS}?q=${encodeURIComponent(`${q} ${w}`)}&hl=ko&gl=KR&ceid=KR:ko`;
     try {
-      const xml = await get(url); stat.news.calls++;
+      const xml = await get(url); stat[ch].calls++;
       for (const it of items(xml)) {
         const src = it.source || '기타';
         const title = it.title.endsWith(` - ${src}`) ? it.title.slice(0, -(src.length + 3)) : it.title;
-        if (keep('news', { title, desc: '', link: it.link, dt: it.dt, src, q })) stat.news.kept++;
+        if (ch === 'press' && PRESS_EXCLUDE.test(title)) continue;
+        if (keep(ch, { title, desc: '', link: it.link, dt: it.dt, src: ch === 'press' ? '정책브리핑' : src, q: ch === 'press' ? null : q })) stat[ch].kept++;
       }
-    } catch (e) { stat.news.errors++; console.warn(`[reputation] 뉴스 "${q} ${w}" 실패: ${e.message}`); }
-    await sleep(backfill ? 700 : 400);
+    } catch (e) { stat[ch].errors++; console.warn(`[reputation] 검색 "${q} ${w}" 실패: ${e.message}`); }
+    await sleep(windows.length > 1 ? 700 : 400);
   }
 }
 console.log(`[reputation] 뉴스 기사: 호출 ${stat.news.calls} · 신규 ${stat.news.kept} · 오류 ${stat.news.errors}`);
+console.log(`[reputation] 보도자료: 호출 ${stat.press.calls} · 신규 ${stat.press.kept} · 오류 ${stat.press.errors}`);
 
-// 2) 언론사 공식 RSS · 3) 정책브리핑 보도자료 RSS (실패해도 계속)
-for (const [ch, feeds] of [['media', MEDIA_FEEDS], ['press', PRESS_FEEDS.map((u) => ['정책브리핑', u])]]) {
-  for (const [name, feed] of feeds) {
-    try {
-      const xml = await get(feed); stat[ch].calls++;
-      for (const it of items(xml)) if (keep(ch, { title: it.title, desc: it.desc, link: it.link, dt: it.dt, src: name, q: null })) stat[ch].kept++;
-    } catch (e) { stat[ch].errors++; console.warn(`[reputation] RSS 건너뜀 (${name} ${feed}): ${e.message}`); }
-  }
-  console.log(`[reputation] ${ch === 'media' ? '언론사 RSS' : '보도자료'}: 신규 ${stat[ch].kept} · 오류 ${stat[ch].errors}`);
+// 2) 언론사 공식 RSS (실패해도 계속)
+for (const [name, feed] of MEDIA_FEEDS) {
+  try {
+    const xml = await get(feed); stat.media.calls++;
+    for (const it of items(xml)) if (keep('media', { title: it.title, desc: it.desc, link: it.link, dt: it.dt, src: name, q: null })) stat.media.kept++;
+  } catch (e) { stat.media.errors++; console.warn(`[reputation] RSS 건너뜀 (${name} ${feed}): ${e.message}`); }
 }
+console.log(`[reputation] 언론사 RSS: 신규 ${stat.media.kept} · 오류 ${stat.media.errors}`);
 
 // 보관 기간(13개월) 밖 문서 정리
 const keepFrom = new Date(since); keepFrom.setMonth(keepFrom.getMonth() - 1);

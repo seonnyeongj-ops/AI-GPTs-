@@ -17,8 +17,10 @@ export const MEDIA_FEEDS = [
   ['동아일보', 'https://rss.donga.com/economy.xml'],
   ['뉴시스', 'https://www.newsis.com/RSS/economy.xml'],
 ];
-// 정책브리핑 보도자료 전체 피드 → 우체국·우정사업본부 언급만 남김
-export const PRESS_FEEDS = ['https://www.korea.kr/rss/pressrelease.xml', 'https://www.korea.kr/rss/policy.xml'];
+// 정책브리핑 보도자료: korea.kr 직접 RSS는 경로가 바뀌어 404 → 구글 뉴스 RSS의 site:korea.kr 검색으로 수집
+export const PRESS_QUERIES = ['우정사업본부 site:korea.kr', '우체국 site:korea.kr'];
+// 채용·입찰·시험 공고 등 평판과 무관한 행정 공지는 제외
+export const PRESS_EXCLUDE = /채용|공고|합격자|시험|입찰|모집|\.hwpx?|\.pdf|계약직|기간제|공무직|인사\s?발령/;
 
 // 검색어: 우체국 금융·우편 사업 전반 (결과는 '우체국·우정' 언급 문서만 남김)
 export const QUERIES = [
