@@ -35,6 +35,7 @@ jobs:
         run: |
           git config user.name "fi-data-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add data/reputation-store.json data/reputation.json data/archive
+          for f in data/reputation-store.json data/reputation.json data/archive; do if [ -e "$f" ]; then git add "$f"; fi; done
+          git diff --cached --quiet && { echo "변경 없음 → 커밋 생략"; exit 0; }
           git commit -m "data: reputation $(date -u +%F)" || exit 0
           git pull --rebase && git push
