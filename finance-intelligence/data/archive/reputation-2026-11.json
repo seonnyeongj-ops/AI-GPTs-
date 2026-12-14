@@ -1,14 +1,14 @@
 {
   "period": "2026-11",
-  "createdAt": "2026-12-14T04:45:08.925Z",
-  "collectedAt": "2026-12-14T04:45:08.775Z",
-  "mentions": 327,
-  "net": 3.4,
-  "negRate": 30.9,
+  "createdAt": "2026-12-14T04:47:32.261Z",
+  "collectedAt": "2026-12-14T04:47:32.153Z",
+  "mentions": 330,
+  "net": 3.3,
+  "negRate": 30.6,
   "channels": {
-    "news": 327,
+    "news": 326,
     "media": 0,
-    "press": 0
+    "press": 4
   },
   "topics": [
     {
@@ -28,7 +28,7 @@
     {
       "id": "card",
       "label": "카드·페이",
-      "n": 7,
+      "n": 8,
       "neg": 0,
       "pos": 0
     },
