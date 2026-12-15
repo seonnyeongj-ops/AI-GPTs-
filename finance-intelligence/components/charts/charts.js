@@ -42,14 +42,24 @@ export function LineChart({ labels, series, height = 230, min = undefined, max =
           <g key={s.name}>
             <path d={d} fill="none" stroke={s.color} strokeWidth={s.bold ? 3 : 2} strokeDasharray={s.dash ? '5 4' : undefined} strokeLinejoin="round" />
             {s.values.map((v, i) => v != null && (
-              <circle key={i} cx={X(i)} cy={Y(v)} r={s.bold ? 3.2 : 2.4} fill="#fff" stroke={s.color} strokeWidth="1.8">
-                <title>{`${s.name} ${labels[i]}: ${v}${unit}`}</title>
-              </circle>
+              <circle key={i} className="ch-pt" data-i={i} cx={X(i)} cy={Y(v)} r={s.bold ? 3.2 : 2.4} fill="#fff" stroke={s.color} strokeWidth="1.8" />
             ))}
             {s.labelLast && (() => {
               const li = s.values.map((v, i) => (v == null ? -1 : i)).filter((i) => i >= 0).pop();
               return li != null ? <text x={X(li) + 5} y={Y(s.values[li]) - 7} fontSize="11" fontWeight="700" fill={s.color} textAnchor="end">{s.values[li]}{unit}</text> : null;
             })()}
+          </g>
+        );
+      })}
+      {labels.map((l, i) => {
+        const half = ((W - 64) / Math.max(labels.length - 1, 1)) / 2;
+        const lines = series.filter((s) => s.values[i] != null).map((s) => `${s.name} ${s.values[i]}${unit}`);
+        if (!lines.length) return null;
+        return (
+          <g key={`hx${i}`} className="ch-x" data-tip={[l, ...lines].join('\n')}>
+            <rect x={X(i) - half} y={10} width={half * 2} height={H - 36} fill="transparent" />
+            <line className="ch-cross" x1={X(i)} x2={X(i)} y1={14} y2={H - 30} />
+            {series.map((s) => s.values[i] != null && <circle key={s.name} className="ch-dot" cx={X(i)} cy={Y(s.values[i])} r="5" fill={s.color} stroke="#fff" strokeWidth="2" />)}
           </g>
         );
       })}
@@ -96,7 +106,7 @@ export function WordCloud({ words, colorOf }) {
       {arranged.map((w) => {
         const t = max === min ? 0.6 : (w.n - min) / (max - min);
         return (
-          <span key={w.w} title={`${w.w} ${w.n}건`} style={{ fontSize: `${12 + t * 30}px`, fontWeight: t > 0.45 ? 800 : t > 0.2 ? 700 : 500, color: colorOf(w, t) }}>
+          <span key={w.w} data-tip={`${w.w}\n${w.n}건`} style={{ fontSize: `${12 + t * 30}px`, fontWeight: t > 0.45 ? 800 : t > 0.2 ? 700 : 500, color: colorOf(w, t) }}>
             {w.w}
           </span>
         );
