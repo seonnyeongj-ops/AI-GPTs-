@@ -26,7 +26,6 @@ export default async function HubPage() {
   const ds = Object.fromEntries(o.datasets.map((d) => [d.id, d]));
   const high = o.incidents.filter((i) => i.sev === 'high').length;
   const overall = high ? 'bad' : o.incidents.some((i) => i.sev === 'mid') ? 'warn' : 'ok';
-  const overallTxt = { ok: '모든 시스템 정상 운영 중', warn: '일부 구성요소 주의 필요', bad: `조치가 필요한 장애 ${high}건` }[overall];
   const next = o.schedules.filter((s) => s.next).sort((a, b) => a.next!.localeCompare(b.next!))[0];
   const label = (m: string) => `${Number(m.slice(5))}월`;
   const total12 = sum(o.ingest.reviews) + sum(o.ingest.filings) + sum(o.ingest.mentions);
@@ -75,7 +74,7 @@ export default async function HubPage() {
         subtitle="우체국금융 인텔리전스 데이터 플랫폼 — 수집 · 적재 · 품질 · 분석 현황"
         meta={<>
           <span className="mono-tag">fin-intel-prod</span>
-          <span className="mono-tag">PostgreSQL · Supabase</span>
+          {p.live && <span className="mono-tag">PostgreSQL · Supabase</span>}
           <span className="mono-tag">Vercel icn1 · 서울</span>
           <span className="mono-tag">GitHub Actions × {WORKFLOWS.length}</span>
         </>}
@@ -85,23 +84,11 @@ export default async function HubPage() {
         </>}
       />
 
-      <section className={`ops-banner ${overall}`} aria-live="polite">
-        <span className="ops-banner-ic"><Icon name={overall === 'ok' ? 'check' : 'alert'} size={16} /></span>
-        <div className="ops-banner-t"><b>{overallTxt}</b><small>데이터셋 {o.healthy}/{o.datasets.length} 정상 · 서비스 {p.services.filter((s) => s.state === 'ok').length}/{p.services.length} 연결 · 최근 동기화 {kst(p.lastSync)}</small></div>
-        <div className="ops-score" title="정상 데이터셋 비율">
-          <span>Data Health</span>
-          <b>{o.score}<small>/100</small></b>
-          <i><em style={{ width: `${o.score}%` }} /></i>
-        </div>
-      </section>
-
       <KpiStrip kpis={[
         { label: '누적 레코드', value: fmt(p.totalRows), sub: `${p.tables.length}개 테이블` },
-        { label: '정상 데이터셋', value: o.healthy, unit: `/ ${o.datasets.length}`, sub: o.healthy === o.datasets.length ? 'SLA 전부 충족' : `${o.datasets.length - o.healthy}개 점검 필요`, tone: o.healthy === o.datasets.length ? 'up' : 'down' },
         { label: '최근 적재', value: p.fresh.label, sub: p.fresh.ok ? '신선도 SLA 충족' : '신선도 SLA 36h 초과', tone: p.fresh.ok ? 'up' : 'down' },
         { label: '다음 수집 실행', value: next ? kst(next.next!).slice(-5) : '–', sub: next ? next.name : '' },
-        { label: '오픈 인시던트', value: o.incidents.length, unit: '건', sub: high ? `긴급 ${high}건` : '긴급 없음', tone: high ? 'down' : 'up' },
-        { label: 'RLS 보호 테이블', value: p.tables.length, unit: `/ ${p.tables.length}`, sub: 'service_role 전용 쓰기' },
+        p.live ? { label: 'RLS 보호 테이블', value: p.tables.length, unit: `/ ${p.tables.length}`, sub: 'service_role 전용 쓰기' } : { label: '수집 데이터셋', value: o.datasets.length, unit: '종', sub: '평판 · 앱 리뷰 · 전자공시 · 금리' },
       ]} />
 
       <div className="bi-grid">
@@ -156,7 +143,7 @@ export default async function HubPage() {
           <Lineage nodes={nodes} edges={edges} />
         </Panel>
 
-        <Panel title="테이블 카탈로그" note={p.live ? 'public 스키마 · 실시간 레코드 수' : 'public 스키마 · Supabase 미연결 — 저장소 스냅샷 기준 레코드 수'} span={2}>
+        <Panel title="테이블 카탈로그" note={p.live ? 'public 스키마 · 실시간 레코드 수' : '저장소 스냅샷(data/*.json) 기준 레코드 수'} span={2}>
           <div className="bi-tablewrap ops-nomax">
             <table className="bi-table">
               <thead><tr><th>테이블</th><th>계층</th><th>레코드</th><th>최근 갱신</th><th>RLS</th><th>상태</th></tr></thead>

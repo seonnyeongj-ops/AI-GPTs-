@@ -69,7 +69,7 @@ export async function platformStatus(fss: any) {
   ];
   const success = sources.filter((s) => s.ok).length;
   const services = [
-    { name: 'Supabase', role: 'PostgreSQL · 데이터 저장', state: live ? (logs.ok ? 'ok' : 'warn') : 'off', note: live ? (logs.ok ? '연결' : '권한 확인') : '미연결' },
+    ...(live ? [{ name: 'Supabase', role: 'PostgreSQL · 데이터 저장', state: live ? (logs.ok ? 'ok' : 'warn') : 'off', note: live ? (logs.ok ? '연결' : '권한 확인') : '미연결' }] : []),
     { name: 'GitHub Actions', role: '수집 · ETL 스케줄러', state: 'ok', note: `워크플로 ${WORKFLOWS.length}개` },
     { name: 'Vercel', role: 'Next.js · 서울(icn1)', state: 'ok', note: '운영 중' },
   ];
@@ -134,7 +134,6 @@ export function opsOverview(fss: any, p: Awaited<ReturnType<typeof platformStatu
 
   const incidents: { sev: 'high' | 'mid' | 'low'; title: string; target: string; detail: string; action: string }[] = [];
   for (const d of datasets) if (d.state === 'bad' || d.state === 'warn') incidents.push({ sev: d.state === 'bad' ? 'high' : 'mid', title: d.issue!, target: d.table, detail: `${d.name} · 최근 적재 ${d.ageLabel}`, action: d.id === 'reputation' ? 'reputation.yml 실행 (API 키 불필요)' : `${d.pipeline} 실행 상태 확인` });
-  if (!p.live) incidents.push({ sev: 'mid', title: 'Supabase 미연결', target: 'database', detail: '저장소 스냅샷(data/*.json) 모드로 운영 중', action: 'Vercel·GitHub에 SUPABASE_URL · SERVICE_ROLE_KEY 등록' });
 
   const schedules = WORKFLOWS.map((w) => ({ ...w, next: nextRun(CRONS[w.file]) }));
   const healthy = datasets.filter((d) => d.state === 'ok').length;

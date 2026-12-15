@@ -3,7 +3,7 @@ type State = 'ok' | 'warn' | 'bad' | 'off';
 export type LNode = { id: string; col: number; label: string; sub?: string; state: State };
 export type LEdge = [string, string];
 
-const COLS = ['데이터 소스', '수집 파이프라인', 'Supabase 테이블', '분석 화면'];
+const COLS = ['데이터 소스', '수집 파이프라인', '데이터 테이블', '분석 화면'];
 const STROKE: Record<State, string> = { ok: '#12b76a', warn: '#f79009', bad: '#f04438', off: '#98a2b3' };
 
 export default function Lineage({ nodes, edges }: { nodes: LNode[]; edges: LEdge[] }) {
