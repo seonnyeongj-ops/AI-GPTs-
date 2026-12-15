@@ -1,0 +1,54 @@
+// 과제별 CSV · ZIP · DDL 다운로드
+//   /api/export/<dataset>.csv   데이터셋 1개 (?bom=0 이면 BOM 없이)
+//   /api/export/<task>.zip      과제의 CSV 전체 (reputation · app_reviews · dart · fss)
+//   /api/export/all.zip         전체 CSV + schema.sql
+//   /api/export/schema.sql      적재용 CREATE TABLE
+import { DATASETS, TASKS, datasetById, toCsv, schemaSql, zip, type Dataset } from '@/lib/export';
+
+export const preferredRegion = 'icn1';
+export const dynamic = 'force-dynamic';
+
+const stamp = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10).replace(/-/g, '');
+const attach = (name: string, type: string) => ({
+  'Content-Type': type,
+  'Content-Disposition': `attachment; filename="${name}"`,
+  'Cache-Control': 'no-store',
+});
+
+async function csvOf(ds: Dataset, bom: boolean) {
+  return toCsv(ds, await ds.rows(), bom);
+}
+
+export async function GET(req: Request, { params }: { params: Promise<{ file: string }> }) {
+  const { file } = await params;
+  const bom = new URL(req.url).searchParams.get('bom') !== '0';
+  const m = /^([a-z_]+)\.(csv|zip|sql)$/.exec(file);
+  if (!m) return new Response('not found', { status: 404 });
+  const [, id, ext] = m;
+  try {
+    if (ext === 'sql' && id === 'schema') {
+      return new Response(schemaSql(), { headers: attach('schema.sql', 'application/sql; charset=utf-8') });
+    }
+    if (ext === 'csv') {
+      const ds = datasetById(id);
+      if (!ds) return new Response('not found', { status: 404 });
+      return new Response(await csvOf(ds, bom), { headers: attach(`${id}_${stamp()}.csv`, 'text/csv; charset=utf-8') });
+    }
+    if (ext === 'zip') {
+      const sets = id === 'all' ? DATASETS : DATASETS.filter((d) => d.task === id);
+      if (!sets.length || (id !== 'all' && !TASKS.some((t) => t.id === id))) return new Response('not found', { status: 404 });
+      const files: { name: string; data: string }[] = [];
+      const skipped: string[] = [];
+      for (const ds of sets) {
+        try { files.push({ name: `${ds.id}.csv`, data: await csvOf(ds, bom) }); }
+        catch (e: any) { skipped.push(`${ds.id}: ${e?.message ?? e}`); }
+      }
+      if (id === 'all') files.push({ name: 'schema.sql', data: schemaSql() });
+      if (skipped.length) files.push({ name: 'SKIPPED.txt', data: `다음 파일은 조회에 실패해 빠졌습니다.\r\n${skipped.join('\r\n')}\r\n` });
+      return new Response(zip(files), { headers: attach(`${id}_${stamp()}.zip`, 'application/zip') });
+    }
+    return new Response('not found', { status: 404 });
+  } catch (e: any) {
+    return new Response(`내보내기 실패: ${e?.message ?? e}`, { status: 502, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+  }
+}

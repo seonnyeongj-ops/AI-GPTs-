@@ -2,6 +2,7 @@
 // 입력: data/reputation-store.json (collect-reputation.mjs)
 import fs from 'node:fs/promises';
 import { CHANNELS, TOPICS, POS, NEG, STOP, MONTHS } from './reputation-config.mjs';
+import { sentiment, topicsOf } from './reputation-classify.mjs';
 
 const STORE = new URL('../data/reputation-store.json', import.meta.url);
 const OUT = new URL('../data/reputation.json', import.meta.url);
@@ -21,17 +22,6 @@ for (let k = MONTHS - 1; k >= 0; k--) {
 }
 const mIndex = Object.fromEntries(months.map((m, i) => [m, i]));
 
-// 감성: 긍정·부정 사전 매칭 수 차이 (제목 가중 2배)
-const count = (re, s) => (s.match(new RegExp(re.source, 'g')) || []).length;
-// 예방·홍보 기사('보이스피싱 피해 예방 캠페인' 등)는 범죄 단어가 있어도 부정이 아님 → 사기 관련 부정어를 빼고 긍정 1점
-const PREVENT = /예방|근절|차단|막는다|막아|막았|캠페인|홍보|협약|교육|안내|주의\s?당부|지킴이|수호/;
-const FRAUD_NEG = /사기|보이스\s?피싱|스미싱|피싱|피해/g;
-const sentiment = (d) => {
-  const prev = PREVENT.test(d.t);
-  const clean = (x) => (prev ? x.replace(FRAUD_NEG, '') : x);
-  const s = count(POS, d.t) * 2 + count(POS, d.d) + (prev ? 1 : 0) - (count(NEG, clean(d.t)) * 2 + count(NEG, clean(d.d)));
-  return s > 0 ? 'pos' : s < 0 ? 'neg' : 'neu';
-};
 const josa = /(으로부터|에서는|으로는|에게서|이라는|라는|에서|에게|으로|부터|까지|처럼|보다|이나|이며|하고|했다|한다|하는|하며|해서|했던|이다|입니다|은|는|이|가|을|를|에|의|로|와|과|도|만|들)$/;
 const tokens = (s) => [...new Set(s.replace(/[^가-힣A-Za-z0-9 ]/g, ' ').split(/\s+/)
   .map((w) => w.replace(josa, ''))
@@ -40,7 +30,7 @@ const tokens = (s) => [...new Set(s.replace(/[^가-힣A-Za-z0-9 ]/g, ' ').split(
 const docs = Object.entries(store.docs).map(([id, d]) => {
   const text = `${d.t} ${d.d}`;
   const m = (d.dt ?? d.fs)?.slice(0, 7) ?? null;
-  return { id, ...d, m, s: sentiment(d), topics: TOPICS.filter((t) => t.re.test(text)).map((t) => t.id), kw: tokens(text) };
+  return { id, ...d, m, s: sentiment(d), topics: topicsOf(d), kw: tokens(text) };
 });
 const dated = docs.filter((d) => d.m != null && mIndex[d.m] != null);
 
