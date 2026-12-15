@@ -99,3 +99,15 @@ export async function loadFss() {
     return { ok: false, error: `${e?.message || e}${e?.cause?.code ? ` (${e.cause.code})` : ''}` };
   }
 }
+
+/** 원천 데이터: 은행권(020000) 4개 상품 API의 baseList · optionList 그대로 (CSV 내보내기용) */
+export const FSS_APIS = [
+  { api: 'depositProductsSearch', type: '정기예금' },
+  { api: 'savingProductsSearch', type: '적금' },
+  { api: 'mortgageLoanProductsSearch', type: '주택담보대출' },
+  { api: 'creditLoanProductsSearch', type: '신용대출' },
+];
+export async function loadFssRaw() {
+  const sets = await Promise.all(FSS_APIS.map(async (a) => ({ ...a, ...(await fetchAll(a.api, '020000')) })));
+  return { fetchedAt: new Date().toISOString(), sets };
+}
