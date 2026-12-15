@@ -38,9 +38,9 @@ export default function FinancialBI({ fss, dart, market }: { fss: any; dart: any
 
   const kpis = [
     { label: '공시 상품', value: fss.ok ? (fss.counts.deposit + fss.counts.saving + fss.counts.mortgage + fss.counts.credit).toLocaleString('ko-KR') : '–', unit: '개', sub: fss.ok ? `기준 ${fss.dclsMonth}` : '조회 실패' },
-    { label: '예금 최고금리', value: dep ? dep.rate.toFixed(2) : '–', unit: '%', sub: dep?.bank },
-    { label: '적금 최고금리', value: sav ? sav.rate.toFixed(2) : '–', unit: '%', sub: sav?.bank },
-    { label: '주담대 최저금리', value: mort ? mort.rate.toFixed(2) : '–', unit: '%', sub: mort?.bank },
+    { label: '예금 최고 (5대)', value: dep ? dep.rate.toFixed(2) : '–', unit: '%', sub: dep?.bank },
+    { label: '적금 최고 (5대)', value: sav ? sav.rate.toFixed(2) : '–', unit: '%', sub: sav?.bank },
+    { label: '주담대 최저 (5대)', value: mort ? mort.rate.toFixed(2) : '–', unit: '%', sub: mort?.bank },
     { label: '전자공시', value: dart.totals.filings.toLocaleString('ko-KR'), unit: '건', sub: '5대 그룹 · 12개월' },
     { label: '제재·해명 공시', value: riskEvents, unit: '건', sub: `최고 ${[...groups].sort((a: any, b: any) => b.riskIndex - a.riskIndex)[0].name}` },
     { label: 'ROE 최고', value: roeTop?.fin.roe.toFixed(1), unit: '%', sub: roeTop?.name },
@@ -121,7 +121,7 @@ export default function FinancialBI({ fss, dart, market }: { fss: any; dart: any
           <Panel title="은행별 상품 수" note={type}>
             <DonutChart parts={banks.map((b) => ({ label: b, value: prods.filter((p: any) => p.bank === b).length, color: INST_COLORS[BANK_ID[b]] }))} center={prods.length} sub="상품" />
           </Panel>
-          <Panel title={`${type} 금리 순위`} note={lower ? '낮을수록 유리' : '높을수록 유리'}>
+          <Panel title={`5대 은행 ${type} 상품 금리 순위`} note={`${lower ? '낮을수록 유리' : '높을수록 유리'} · 상위 10개 상품`} span={2}>
             <HBars rows={top.slice(0, 10).map((p: any, i: number) => ({ id: p.bank + p.name + i, label: `${p.bank} ${p.name}`, value: p.rate, color: INST_COLORS[BANK_ID[p.bank]] }))} digits={2} unit="%" labelWidth="48%" max={Math.max(...top.slice(0, 10).map((p: any) => p.rate)) * 1.18} />
           </Panel>
           <Panel title="은행별 금리 매트릭스" note={`공시 기준월 ${fss.dclsMonth} · 조회 ${new Date(fss.fetchedAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}`} span={3}>
