@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import type React from 'react';
 import { LineChart, WordCloud } from '../charts/charts';
 import { ColumnChart, DonutChart, HBars, BarCell, Diverging } from '../charts/bi';
 import { BiFrame, BiSelect, Panel, Legend, PageHead } from '../kpi/BiFrame';
@@ -46,6 +47,39 @@ function DocTable({ docs, channels, topics }: { docs: any[]; channels: any[]; to
   );
 }
 
+
+const md = (d?: string | null) => (d ? `${d.slice(5, 7)}.${d.slice(8, 10)}` : '–');
+const mdKo = (d?: string | null) => (d ? `${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일` : '–');
+const issueName = (i: any) => [i.key, ...i.tags.slice(0, 2)].join(' · ');
+
+/** 일별 보도 추이: 부정(빨강)·기타(파랑) 누적 막대, 상위 3일 주석 */
+function DailyChart({ daily, month, partialDay }: { daily: { n: number; neg: number }[]; month: string; partialDay: number | null }) {
+  const W = 760, H = 230, L = 30, B = 28, T = 26;
+  const max = Math.max(4, ...daily.map((d) => d.n)) * 1.12;
+  const bw = (W - L - 8) / daily.length;
+  const Y = (v: number) => T + (1 - v / max) * (H - T - B);
+  const peaks = daily.map((d, i) => ({ ...d, i })).filter((d) => d.n > 0).sort((a, b) => b.n - a.n).slice(0, 3).map((d) => d.i);
+  const step = max > 40 ? 20 : max > 16 ? 10 : 5;
+  const ticks = Array.from({ length: Math.floor(max / step) + 1 }, (_, k) => k * step);
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`${mLabel(month)} 일별 보도 건수`} style={{ display: 'block' }}>
+      {ticks.map((t) => <g key={t}><line x1={L} x2={W - 4} y1={Y(t)} y2={Y(t)} stroke="#eef2f7" /><text x={L - 6} y={Y(t) + 3} fontSize="11" textAnchor="end" fill="#94a3b8">{t}</text></g>)}
+      {daily.map((d, i) => {
+        const x = L + i * bw + bw * 0.15, w = bw * 0.7, future = partialDay != null && i + 1 > partialDay;
+        return (
+          <g key={i}>
+            {d.n - d.neg > 0 && <rect x={x} y={Y(d.n)} width={w} height={Y(d.neg) - Y(d.n)} fill="#a4bcfd" rx="1" />}
+            {d.neg > 0 && <rect x={x} y={Y(d.neg)} width={w} height={H - B - Y(d.neg)} fill="#f04438" rx="1" />}
+            {peaks.includes(i) && <text x={x + w / 2} y={Y(d.n) - 6} fontSize="11" textAnchor="middle" fill="#101828" fontWeight="700">{d.n}</text>}
+            {((i + 1) % 5 === 0 || i === 0) && <text x={x + w / 2} y={H - B + 16} fontSize="11" textAnchor="middle" fill={future ? '#cbd5e1' : '#667085'}>{i + 1}일</text>}
+          </g>
+        );
+      })}
+      <line x1={L} x2={W - 4} y1={H - B} y2={H - B} stroke="#cbd5e1" />
+    </svg>
+  );
+}
+
 export default function ReputationReport({ data }: { data: any }) {
   const { months, monthly, topics, channels } = data;
   const collected = new Date(data.collectedAt);
@@ -81,6 +115,31 @@ export default function ReputationReport({ data }: { data: any }) {
   }, [topics, cur, prev, mi, monthly]);
 
   const pct = (a: number, b?: number) => (b ? r1(((a - b) / b) * 100) : null);
+  const issues: any[] = cur.issues ?? [];
+  const nsiVals = monthly.filter((x: any) => x.n >= 10).flatMap((x: any) => [x.net, x.negRate]).filter((x: any) => x != null);
+  const nsiRange = [Math.min(-20, Math.floor((Math.min(...nsiVals) - 10) / 10) * 10), Math.max(40, Math.ceil((Math.max(...nsiVals) + 10) / 10) * 10)];
+  const findings = useMemo(() => {
+    const f: { k: string; t: React.ReactNode }[] = [];
+    const top = issues[0];
+    if (prev) {
+      const d = cur.n - prev.n;
+      f.push({ k: '볼륨', t: <>언급 <b>{fmt(cur.n)}건</b>, 전월 {fmt(prev.n)}건 대비 <b>{d >= 0 ? '+' : ''}{fmt(d)}건 ({d >= 0 ? '+' : ''}{pct(cur.n, prev.n)}%)</b>.{top ? <> 가장 큰 이슈 ‘{issueName(top)}’ {fmt(top.n)}건이 전체의 {r1((top.n / Math.max(1, cur.n)) * 100)}%.</> : null}</> });
+      const dn = cur.neg - prev.neg;
+      const tdelta = topics.map((t: any) => ({ label: t.label, d: cur.tp[t.id].neg - (prev.tp[t.id]?.neg ?? 0) })).sort((a: any, b: any) => b.d - a.d)[0];
+      f.push({ k: '부정', t: <>부정 <b>{fmt(cur.neg)}건 (비중 {cur.negRate ?? '–'}%)</b>, 전월 {fmt(prev.neg)}건 대비 {dn >= 0 ? '+' : ''}{fmt(dn)}건.{dn > 0 && tdelta?.d > 0 ? (tdelta.d >= dn ? <> 증가분 전부가 <b>{tdelta.label}</b> 분야에서 나옴(+{fmt(tdelta.d)}건, 다른 분야는 감소).</> : <> 증가분의 {r1((tdelta.d / dn) * 100)}%가 <b>{tdelta.label}</b> 분야(+{fmt(tdelta.d)}건).</>) : null}</> });
+    }
+    const negIssue = issues.filter((i) => i.neg >= 3).sort((a, b) => b.neg - a.neg)[0];
+    if (negIssue) f.push({ k: '부정 이슈', t: <>‘{issueName(negIssue)}’ — {mdKo(negIssue.first)} {negIssue.firstSrc} 첫 보도, <b>{mdKo(negIssue.peak?.d)} 하루 {negIssue.peak?.n}건</b> 정점, {negIssue.nSrc}개 매체 {fmt(negIssue.n)}건 (부정 {negIssue.neg}건).</> });
+    const posIssue = issues.filter((i) => i.pos >= 3).sort((a, b) => b.pos - a.pos)[0];
+    if (posIssue) f.push({ k: '긍정 이슈', t: <>‘{issueName(posIssue)}’ {fmt(posIssue.n)}건 중 긍정 {posIssue.pos}건 — <a href={posIssue.rep?.l} target="_blank" rel="noopener noreferrer">“{posIssue.rep?.t}”</a> ({posIssue.rep?.src}).</> });
+    const valid = monthly.map((x: any, k: number) => ({ k, net: x.net, n: x.n })).filter((x: any) => x.n >= 10 && x.net != null && x.k !== months.length - 1);
+    if (cur.net != null && valid.length >= 3) {
+      const rank = [...valid].sort((a: any, b: any) => a.net - b.net).findIndex((x: any) => x.k === mi) + 1;
+      const best = [...valid].sort((a: any, b: any) => b.net - a.net)[0];
+      if (rank > 0) f.push({ k: '평판 수준', t: <>순평판지수 <b>{cur.net}</b> — 완결된 {valid.length}개월 중 <b>{rank === 1 ? '가장 낮음' : `${rank}번째로 낮음`}</b> (최고 {best.net}, {mLabel(months[best.k])}).</> });
+    }
+    return f;
+  }, [cur, prev, issues, topics, monthly, months, mi]);
   const negSet = new Set(cur.kw.filter((k: any) => k.neg / k.n >= 0.5).map((k: any) => k.w));
   const top = v.topicRows[0];
 
@@ -103,11 +162,9 @@ export default function ReputationReport({ data }: { data: any }) {
       tabs={TABS} active={tab} onTab={setTab} filters={filters} kpis={kpis}>
       <div className="bi-grid">
         {tab === 'overview' && <>
-          <Panel title="핵심 요약" note={`${mm} · 자동 생성`} span={2}>
+          <Panel title="핵심 발견" note={`${mm}${partial ? ` 1~${collected.getDate()}일` : ''} · 수집 데이터 기준 계산`} span={2}>
             <ul className="rx-sum">
-              <li><span className="rx-k">볼륨</span><p>언급 <b>{fmt(cur.n)}건</b>{prev ? <> — 전월 {fmt(prev.n)}건 대비 <Dl v={pct(cur.n, prev.n)} unit="%" /></> : null}. {channels.map((c: any) => `${c.label} ${fmt(cur.ch[c.id] ?? 0)}`).join(' · ')}</p></li>
-              <li><span className="rx-k">감성</span><p>순평판 <b>{cur.net ?? '–'}</b>, 부정 비중 <b>{cur.negRate ?? '–'}%</b>{v.worst ? <> · 평판 최저 분야 <b>{v.worst.label}</b> ({v.worst.net})</> : null}</p></li>
-              <li><span className="rx-k">이슈</span><p>최다 언급 <b>{top?.label ?? '–'}</b> · 핵심 키워드 <b>{cur.kw.slice(0, 5).map((k: any) => k.w).join(', ') || '–'}</b></p></li>
+              {findings.map((x) => <li key={x.k}><span className="rx-k">{x.k}</span><p>{x.t}</p></li>)}
             </ul>
           </Panel>
           <Panel title="리스크 경보" note="분야별 부정 언급 · 직전 6개월 대비 급증(z≥2 또는 2배)">
@@ -120,24 +177,53 @@ export default function ReputationReport({ data }: { data: any }) {
             )}
           </Panel>
 
-          <Panel title="언급량 추이" note="월별 · 선택 월 강조" span={2}>
-            <ColumnChart labels={months.map(mLabel)} width={760} height={250} digits={0}
-              series={[{ name: '언급량', color: '#a4bcfd', colors: months.map((_: string, k: number) => (k === mi ? '#ef6820' : '#a4bcfd')), values: monthly.map((x: any) => x.n) }]} />
+          <Panel title="일별 보도 추이" note={`${mm} · 빨강 = 부정 · 숫자 = 상위 3일`} span={2}
+            right={<Legend items={[{ label: '부정', color: '#f04438' }, { label: '긍정·중립', color: '#a4bcfd' }]} />}>
+            {cur.daily ? <DailyChart daily={cur.daily} month={months[mi]} partialDay={partial ? collected.getDate() : null} /> : <p className="bi-empty">일별 데이터 없음</p>}
           </Panel>
           <Panel title="감성 구성" note={mm}>
             <DonutChart center={`${cur.net ?? '–'}`} sub="순평판지수" parts={(['pos', 'neu', 'neg'] as const).map((k) => ({ label: S_LABEL[k], value: cur[k], color: S_COLOR[k] }))} />
           </Panel>
 
-          <Panel title="순평판지수 추이" note="긍정% − 부정% · 월 10건 이상" span={2}>
+          <Panel title="주요 이슈" note={`${mm} · 같은 핵심어를 공유하는 기사 묶음 · 기사 많은 순`} span={3}>
+            {issues.length === 0 ? <p className="bi-empty">이슈로 묶일 만큼 반복된 기사가 없음</p> : (
+              <div className="bi-tablewrap">
+                <table className="bi-table rx-issues">
+                  <thead><tr><th>이슈 (핵심어)</th><th className="num">기사</th><th>부정 · 긍정</th><th>기간</th><th>정점</th><th className="num">매체</th><th>최초 보도</th><th>대표 기사</th></tr></thead>
+                  <tbody>
+                    {issues.map((i: any) => (
+                      <tr key={i.key}>
+                        <th scope="row"><b>{i.key}</b>{i.tags.length > 0 && <small className="muted"> · {i.tags.join(' · ')}</small>}</th>
+                        <td className="num">{fmt(i.n)}</td>
+                        <td><span className="rx-pn"><i className="neg" style={{ width: `${(i.neg / i.n) * 100}%` }} /><i className="pos" style={{ width: `${(i.pos / i.n) * 100}%` }} /></span><small className="muted">부정 {i.neg} · 긍정 {i.pos}</small></td>
+                        <td className="muted">{md(i.first)}{i.last !== i.first ? ` ~ ${md(i.last)}` : ''}</td>
+                        <td>{i.peak ? <><b>{md(i.peak.d)}</b> <small className="muted">{i.peak.n}건</small></> : '–'}</td>
+                        <td className="num">{i.nSrc}</td>
+                        <td className="muted">{i.firstSrc}</td>
+                        <td className="rx-title">{i.rep ? <a href={i.rep.l} target="_blank" rel="noopener noreferrer">{i.rep.t}</a> : '–'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Panel>
+
+          <Panel title="월별 언급량" note={`선택 월 강조${months.length ? ` · ${mLabel(months.at(-1))}은 ${collected.getDate()}일까지` : ''}`} span={2}>
+            <ColumnChart labels={months.map((x: string, k: number) => (k === months.length - 1 ? `${mLabel(x)}*` : mLabel(x)))} width={760} height={250} digits={0}
+              series={[{ name: '언급량', color: '#a4bcfd', colors: months.map((_: string, k: number) => (k === mi ? '#ef6820' : k === months.length - 1 ? '#dbe4ff' : '#a4bcfd')), values: monthly.map((x: any) => x.n) }]} />
+          </Panel>
+          <Panel title="채널 구성" note={mm}>
+            <DonutChart center={fmt(cur.n)} sub="건" parts={channels.map((c: any) => ({ label: c.label, value: cur.ch[c.id], color: CH_COLOR[c.id] }))} />
+          </Panel>
+
+          <Panel title="순평판지수 · 부정 비중 추이" note="월 10건 이상인 달만 표시" span={3}>
             <Legend items={[{ label: '순평판지수', color: '#ef6820' }, { label: '부정 비중(%)', color: '#98a2b3' }]} />
-            <LineChart labels={months.map(mLabel)} width={760} min={-100} max={100} zeroLine ariaLabel="월별 순평판지수"
+            <LineChart labels={months.map(mLabel)} width={1100} min={nsiRange[0]} max={nsiRange[1]} zeroLine ariaLabel="월별 순평판지수"
               series={[
                 { name: '순평판', color: '#ef6820', bold: true, labelLast: true, values: monthly.map((x: any) => (x.n >= 10 ? x.net : null)) },
                 { name: '부정 비중', color: '#98a2b3', values: monthly.map((x: any) => (x.n >= 10 ? x.negRate : null)) },
               ]} />
-          </Panel>
-          <Panel title="채널 구성" note={mm}>
-            <DonutChart center={fmt(cur.n)} sub="건" parts={channels.map((c: any) => ({ label: c.label, value: cur.ch[c.id], color: CH_COLOR[c.id] }))} />
           </Panel>
         </>}
 

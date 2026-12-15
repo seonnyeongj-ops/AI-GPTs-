@@ -48,6 +48,53 @@ for (const d of dated) {
   const sk = `${d.c}|${d.src}`; const se = srcBy[k].get(sk) ?? { c: d.c, src: d.src, n: 0, neg: 0 }; se.n++; if (d.s === 'neg') se.neg++; srcBy[k].set(sk, se);
 }
 
+// ── 월별 일자 분포 · 이슈 클러스터 ─────────────────────────────
+const daysIn = (m) => new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate();
+const dailyOf = (k) => {
+  const arr = Array.from({ length: daysIn(months[k]) }, () => ({ n: 0, neg: 0 }));
+  for (const d of dated) if (mIndex[d.m] === k && d.dt) { const x = arr[Number(d.dt.slice(8, 10)) - 1]; if (x) { x.n++; if (d.s === 'neg') x.neg++; } }
+  return arr;
+};
+// 이슈 클러스터: 그 달 문서 빈도가 높은 키워드를 씨앗으로, 아직 배정 안 된 문서를 묶음(탐욕적)
+const issuesOf = (k) => {
+  const docsM = dated.filter((d) => mIndex[d.m] === k);
+  const df = new Map();
+  for (const d of docsM) for (const w of d.kw) df.set(w, (df.get(w) ?? 0) + 1);
+  const seeds = [...df].filter(([, n]) => n >= 4).sort((a, b) => b[1] - a[1]).map(([w]) => w);
+  const used = new Set(); const groups = [];
+  const near = (x, y) => x === y || (x.length >= 2 && y.length >= 2 && (x.includes(y) || y.includes(x)));
+  const tagsOf = (g, seed) => {
+    const co = new Map();
+    for (const d of g) for (const w of d.kw) if (!near(w, seed)) co.set(w, (co.get(w) ?? 0) + 1);
+    return [...co].filter(([, n]) => n >= Math.max(2, g.length * 0.3)).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([w]) => w);
+  };
+  for (const seed of seeds) {
+    const g = docsM.filter((d) => !used.has(d.id) && d.kw.includes(seed));
+    if (!g.length) continue;
+    const host = groups.find((x) => near(seed, x.key) || x.tags.some((t) => near(seed, t)));
+    if (host) { host.docs.push(...g); g.forEach((d) => used.add(d.id)); continue; }
+    if (g.length < 5 || groups.length >= 6) continue;
+    g.forEach((d) => used.add(d.id));
+    groups.push({ key: seed, docs: g, tags: tagsOf(g, seed) });
+  }
+  const out = groups.map(({ key: seed, docs: g, tags }) => {
+    const byDay = new Map(); for (const d of g) if (d.dt) byDay.set(d.dt, (byDay.get(d.dt) ?? 0) + 1);
+    const peak = [...byDay].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
+    const sorted = [...g].sort((a, b) => (a.dt ?? '').localeCompare(b.dt ?? '') || (PRI[b.c] ?? 0) - (PRI[a.c] ?? 0));
+    const keyset = [seed, ...tags];
+    const rep = [...g].sort((a, b) => keyset.filter((w) => b.kw.includes(w)).length - keyset.filter((w) => a.kw.includes(w)).length || (PRI[b.c] ?? 0) - (PRI[a.c] ?? 0))[0];
+    const tc = new Map(); for (const d of g) for (const t of d.topics) tc.set(t, (tc.get(t) ?? 0) + 1);
+    return {
+      key: seed, tags, n: g.length, pos: g.filter((d) => d.s === 'pos').length, neg: g.filter((d) => d.s === 'neg').length,
+      first: sorted[0]?.dt ?? null, last: sorted.at(-1)?.dt ?? null, firstSrc: sorted[0]?.src ?? null,
+      peak: peak ? { d: peak[0], n: peak[1] } : null, nSrc: new Set(g.map((d) => d.src)).size,
+      topic: [...tc].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null,
+      rep: rep ? { t: rep.t, l: rep.l, src: rep.src, dt: rep.dt } : null,
+    };
+  }).sort((a, b) => b.n - a.n);
+  return out;
+};
+
 const PRI = { press: 3, media: 2, news: 1 }; // 주요 문서 정렬: 보도자료 → 언론사 RSS → 뉴스 검색
 const pick = (d) => ({ id: d.id, c: d.c, t: d.t, d: d.d.slice(0, 120), l: d.l, dt: d.dt ?? d.fs, src: d.src, s: d.s, topics: d.topics });
 const out = {
@@ -67,6 +114,9 @@ const out = {
     negRate: x.n ? r1((x.neg / x.n) * 100) : null,
     kw: [...kwBy[k]].filter(([, e]) => e.n >= 2).sort((a, b) => b[1].n - a[1].n).slice(0, 40).map(([w, e]) => ({ w, n: e.n, neg: e.neg })),
     nSrc: new Set([...srcBy[k].values()].map((e) => e.src)).size,
+    days: daysIn(months[k]),
+    daily: dailyOf(k),
+    issues: issuesOf(k),
     sources: [...srcBy[k].values()].sort((a, b) => b.n - a.n).slice(0, 30),
     top: {
       neg: dated.filter((d) => mIndex[d.m] === k && d.s === 'neg').sort((a, b) => (PRI[b.c] ?? 0) - (PRI[a.c] ?? 0) || (b.dt ?? '').localeCompare(a.dt ?? '')).slice(0, 8).map(pick),

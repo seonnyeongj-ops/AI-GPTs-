@@ -1,5 +1,10 @@
 import Link from 'next/link';
 import { loadFss } from '@/lib/fss';
+import { loadFssMarket } from '@/lib/fss-market';
+import { loadReputation } from '@/lib/reputation';
+import reviewsRaw from '@/data/app-reviews-raw.json';
+import repStore from '@/data/reputation-store.json';
+import dartRaw from '@/data/dart.json';
 import { ins, dart, kst, reviewContext } from '@/lib/analytics';
 import { platformStatus, opsOverview, WORKFLOWS } from '@/lib/platform';
 import { PageHead, KpiStrip, Panel, Legend } from '@/components/kpi/BiFrame';
@@ -13,19 +18,17 @@ export const dynamic = 'force-dynamic';
 
 const fmt = (n?: number | null) => (n == null ? '–' : n.toLocaleString('ko-KR'));
 const STATE: Record<string, [string, string]> = { ok: ['ok', '정상'], warn: ['warn', '주의'], bad: ['bad', '장애'], off: ['off', '미연결'], snap: ['off', '스냅샷'], empty: ['off', '비어 있음'] };
-const SEV: Record<string, [string, string]> = { high: ['bad', '긴급'], mid: ['warn', '주의'], low: ['off', '정보'] };
+const RAW_CSV: Record<string, string> = { reputation: 'reputation_articles_raw', app_reviews: 'app_reviews_raw', dart: 'dart_filings_raw', fss: 'fss_products_raw' };
 const SRC_COLOR = { reviews: '#444ce7', filings: '#a4bcfd', mentions: '#ef6820' };
 const short = (iso?: string | null) => { if (!iso) return '–'; const d = new Date(new Date(iso).getTime() + 9 * 36e5); return `${d.getUTCMonth() + 1}.${String(d.getUTCDate()).padStart(2, '0')} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
 const sum = (a: (number | null)[]) => a.reduce((s: number, v) => s + (v ?? 0), 0);
 
 export default async function HubPage() {
-  const fss = await loadFss();
+  const [fss, market] = await Promise.all([loadFss(), loadFssMarket()]);
   const p = await platformStatus(fss);
   const o = opsOverview(fss, p);
   const c = reviewContext();
   const ds = Object.fromEntries(o.datasets.map((d) => [d.id, d]));
-  const high = o.incidents.filter((i) => i.sev === 'high').length;
-  const overall = high ? 'bad' : o.incidents.some((i) => i.sev === 'mid') ? 'warn' : 'ok';
   const next = o.schedules.filter((s) => s.next).sort((a, b) => a.next!.localeCompare(b.next!))[0];
   const label = (m: string) => `${Number(m.slice(5))}월`;
   const total12 = sum(o.ingest.reviews) + sum(o.ingest.filings) + sum(o.ingest.mentions);
@@ -55,16 +58,62 @@ export default async function HubPage() {
     ['t-rep', 'd-rep'], ['t-app', 'd-app'], ['t-ana', 'd-app'], ['t-ana', 'd-ai'], ['t-fss', 'd-fin'], ['t-ai', 'd-ai'],
   ];
 
+  // ── 과제별 핵심 결과 (경보 없이 수치만) ─────────────────────────────
+  const rep = loadReputation();
+  const r2 = (v: number) => Math.round(v * 100) / 100;
+  const pctv = (a: number, b: number) => (b ? Math.round(((a - b) / b) * 1000) / 10 : null);
+  const repCard = (() => {
+    if (!rep) return null;
+    const m = rep.monthly.at(-2), pv = rep.monthly.at(-3), top = m.issues?.[0];
+    return { lines: [
+      <>{label(m.m)} 언급 <b>{fmt(m.n)}건</b>{pv ? ` (전월 대비 ${pctv(m.n, pv.n)! > 0 ? '+' : ''}${pctv(m.n, pv.n)}%)` : ''}</>,
+      <>부정 비중 <b>{m.negRate}%</b> · 순평판지수 {m.net}</>,
+      top ? <>최대 이슈 ‘{[top.key, ...top.tags.slice(0, 1)].join(' · ')}’ {fmt(top.n)}건</> : null,
+    ] };
+  })();
+  const appCard = (() => {
+    const L = ins.lastFull; const w = (ks: number[]) => { let n = 0, s = 0; for (const k of ks) { const x = ins.monthly.post[k]; if (x?.n && x.avgStar != null) { n += x.n; s += x.avgStar * x.n; } } return n ? r2(s / n) : null; };
+    const rs = [...ins.response].sort((a: any, b: any) => a.medianDays - b.medianDays); const me = rs.find((r: any) => r.id === 'post');
+    const top = [...ins.priorities].sort((a: any, b: any) => b.loss - a.loss)[0];
+    return { lines: [
+      <>우체국 평균 별점 <b>{c.post.overall.avgStar.toFixed(2)}</b> · 5대 은행 {c.ind.overall.avgStar.toFixed(2)}</>,
+      <>최근 3개월 {w([L - 2, L - 1, L])?.toFixed(2)} · 직전 3개월 {w([L - 5, L - 4, L - 3])?.toFixed(2)}</>,
+      <>별점 손실 1위 <b>{top.label}</b> · 답변 {me?.medianDays}일 ({rs.indexOf(me) + 1}/6위)</>,
+    ] };
+  })();
+  const finCard = (() => {
+    const lines: any[] = [];
+    if (market.ok) { const dp = market['정기예금']; const f = dp.banks.find((b: any) => b.id); lines.push(<>예금 12개월 최고 <b>{dp.banks[0].name} {dp.banks[0].rate.toFixed(2)}%</b></>, <>5대 은행 최고 {f.name} {f.rate.toFixed(2)}% ({dp.banks.indexOf(f) + 1}/{dp.banks.length}위)</>); }
+    const ev = dart.groups.reduce((s2: number, g: any) => s2 + g.eventCounts.risk + g.eventCounts.rumor, 0);
+    lines.push(<>전자공시 12개월 <b>{fmt(dart.totals.filings)}건</b> · 제재·해명 {ev}건</>);
+    return { lines };
+  })();
+  const aiCard = { lines: ins.whatIf ? [
+    <>우선 개선 {ins.whatIf.ids.length}개 영역 개선 시</>,
+    <>별점 <b>{ins.whatIf.before.toFixed(2)} → {ins.whatIf.after.toFixed(2)}</b></>,
+    <>업계와의 격차 {Math.round(ins.whatIf.explained * 100)}% 해소</>,
+  ] : [<>개선 우선순위 {ins.priorities.length}개 영역</>] };
   const modules = [
-    { href: '/reputation', icon: 'news', name: '우체국 평판 분석', src: 'raw_reputation', d: ds.reputation,
-      metric: o.rep ? fmt(o.rep.monthly.at(-2).n) : '—', unit: o.rep ? '건' : '', sub: o.rep ? `${label(o.rep.months.at(-2))} 뉴스 보도량` : '수집 대기 · reputation.yml 실행 필요' },
-    { href: '/app-reviews', icon: 'chat', name: '은행 앱 리뷰 분석', src: 'raw_app_reviews', d: ds.app_reviews,
-      metric: c.post.overall.avgStar.toFixed(2), unit: '점', sub: `우체국 평균 별점 · 5대 은행 ${c.ind.overall.avgStar}점` },
-    { href: '/financial-data', icon: 'bank', name: '금감원 데이터 분석', src: 'raw_fss', d: ds.dart,
-      metric: fmt(dart.totals.filings), unit: '건', sub: `전자공시 · 금리 공시 ${fmt(ds.fss.records)}개 상품` },
-    { href: '/reports', icon: 'spark', name: 'AI 경영 보고서', src: 'ai_insights', d: null,
-      metric: String(ins.priorities.length), unit: '개', sub: '개선 우선순위 영역 · 실행 로드맵' },
+    { href: '/reputation', icon: 'news', name: '우체국 평판', card: repCard, d: ds.reputation },
+    { href: '/app-reviews', icon: 'chat', name: '은행 앱 리뷰', card: appCard, d: ds.app_reviews },
+    { href: '/financial-data', icon: 'bank', name: '금감원 데이터', card: finCard, d: ds.dart },
+    { href: '/reports', icon: 'spark', name: 'AI 경영 보고서', card: aiCard, d: null },
   ];
+
+  // ── 최근 30일 일별 신규 레코드 (게재·작성·접수일 기준, KST) ─────────────────────────────
+  const today = new Date(Date.now() + 9 * 36e5);
+  const days30 = Array.from({ length: 30 }, (_, i) => new Date(today.getTime() - (29 - i) * 864e5).toISOString().slice(0, 10));
+  const idx = new Map(days30.map((d, i) => [d, i]));
+  const zero = () => days30.map(() => 0);
+  const dNews = zero(), dRev = zero(), dFil = zero();
+  for (const x of Object.values((repStore as any).docs) as any[]) { const i = idx.get(x.dt); if (i != null) dNews[i]++; }
+  { const R: any = reviewsRaw; const k = R.cols.indexOf('review_date'); for (const r of R.rows) { const kst = new Date(new Date(r[k]).getTime() + 9 * 36e5).toISOString().slice(0, 10); const i = idx.get(kst); if (i != null) dRev[i]++; } }
+  for (const g of (dartRaw as any).groups) for (const f of g.filings ?? []) { const i = idx.get(f.date); if (i != null) dFil[i]++; }
+  const d30 = { news: sum(dNews), rev: sum(dRev), fil: sum(dFil) };
+  const tot30 = days30.map((_, i) => dNews[i] + dRev[i] + dFil[i]); const pk = tot30.indexOf(Math.max(...tot30));
+  const pkApp = (() => { const R: any = reviewsRaw; const k = R.cols.indexOf('review_date'), a = R.cols.indexOf('app_id'); const c = new Map<string, number>();
+    for (const r of R.rows) { if (new Date(new Date(r[k]).getTime() + 9 * 36e5).toISOString().slice(0, 10) === days30[pk]) c.set(r[a], (c.get(r[a]) ?? 0) + 1); }
+    const top = [...c].sort((x, y) => y[1] - x[1])[0]; const app = R.apps.find((x: any) => x.app_id === top?.[0]); return top ? `${app?.inst ?? ''} ${app?.title ?? top[0]} 리뷰 ${fmt(top[1])}건` : ''; })();
 
   return (
     <div className="fi-page">
@@ -91,11 +140,27 @@ export default async function HubPage() {
         p.live ? { label: 'RLS 보호 테이블', value: p.tables.length, unit: `/ ${p.tables.length}`, sub: 'service_role 전용 쓰기' } : { label: '수집 데이터셋', value: o.datasets.length, unit: '종', sub: '평판 · 앱 리뷰 · 전자공시 · 금리' },
       ]} />
 
+      <Panel title="과제별 핵심 결과" note="각 분석 화면의 최신 수치 · 카드를 누르면 상세 분석으로 이동" span={3}>
+        <div className="ops-mods hub-find">
+          {modules.map((m) => (
+            <Link key={m.href} href={m.href} className="ops-mod">
+              <div className="ops-mod-h">
+                <span className="ops-ic"><Icon name={m.icon} size={16} /></span>
+                <b>{m.name}</b>
+                <Icon name="chevronR" size={15} className="go" />
+              </div>
+              {m.card ? <ul className="hub-lines">{m.card.lines.filter(Boolean).map((l: any, i: number) => <li key={i}>{l}</li>)}</ul> : <p className="sub">수집 대기</p>}
+              <small className="sub">{m.d ? `데이터 갱신 ${m.d.ageLabel}` : '분석 결과 기반'}</small>
+            </Link>
+          ))}
+        </div>
+      </Panel>
+
       <div className="bi-grid">
-        <Panel title="데이터셋 상태" note="신선도 · 볼륨 · 소유 부서 (Data Observability)" span={2}>
+        <Panel title="데이터셋 현황" note="신선도 · 월별 적재량 · 소유 부서 · 원천 데이터 다운로드" span={3}>
           <div className="bi-tablewrap ops-nomax">
             <table className="bi-table ops-ds">
-              <thead><tr><th>데이터셋</th><th>파이프라인</th><th>신선도</th><th>월 적재량 · 12개월</th><th>상태</th></tr></thead>
+              <thead><tr><th>데이터셋</th><th>파이프라인</th><th>신선도</th><th>월 적재량 · 12개월</th><th>원천 데이터</th></tr></thead>
               <tbody>
                 {o.datasets.map((d) => {
                   const ratio = d.ageHours == null ? 1 : Math.min(1, d.ageHours / (d.slaHours * 3));
@@ -105,17 +170,17 @@ export default async function HubPage() {
                       <td><span className="ops-pipe">{d.pipeline}</span><small className="sub ops-blk">{d.source} · {d.owner}</small></td>
                       <td>
                         <div className="ops-fresh"><b>{d.ageLabel}</b><small className="sub">SLA {d.slaHours >= 48 ? `${d.slaHours / 24}일` : `${d.slaHours}h`}</small></div>
-                        <span className={`ops-meter ${d.state}`} title="막대 1/3 지점 = SLA"><em style={{ width: `${Math.max(3, ratio * 100)}%` }} /><i /></span>
+                        <span className="ops-meter neutral" title="막대 1/3 지점 = SLA"><em style={{ width: `${Math.max(3, ratio * 100)}%` }} /><i /></span>
                       </td>
                       <td>
                         {d.series.some((v) => v != null) ? (
                           <div className="ops-vol">
-                            <Sparkline values={d.series} width={96} height={28} color={d.state === 'ok' ? '#444ce7' : '#f79009'} label={`${d.name} 월별 적재량`} />
+                            <Sparkline values={d.series} width={96} height={28} color="#444ce7" label={`${d.name} 월별 적재량`} />
                             <div><b className="num">{fmt(d.last)}</b>{d.change != null && <span className={`dlt ${d.change >= 0 ? 'up' : 'down'}`}> {d.change > 0 ? '+' : ''}{d.change}%</span>}<small className="sub ops-blk">직전 6개월 평균 대비</small></div>
                           </div>
                         ) : <span className="sub">{d.id === 'fss' ? '요청 시 실시간 조회' : '수집 이력 없음'}</span>}
                       </td>
-                      <td><span className={`bi-chip ${STATE[d.state][0]}`}><i className={`dot ${d.state}`} />{STATE[d.state][1]}</span>{d.issue && <small className="ops-issue">{d.issue}</small>}</td>
+                      <td>{RAW_CSV[d.id] ? <a className="hub-dl" href={`/api/export/${RAW_CSV[d.id]}.csv`}><Icon name="download" size={13} />CSV</a> : <span className="sub">–</span>}</td>
                     </tr>
                   );
                 })}
@@ -124,46 +189,15 @@ export default async function HubPage() {
           </div>
         </Panel>
 
-        <Panel title="인시던트" note={`오픈 ${o.incidents.length}건 · 자동 감지`} right={<span className={`bi-chip ${overall}`}>{overall === 'ok' ? '정상' : overall === 'warn' ? '주의' : '장애'}</span>}>
-          {o.incidents.length === 0 ? <p className="bi-empty">감지된 인시던트 없음</p> : (
-            <ul className="ops-inc">
-              {o.incidents.map((i) => (
-                <li key={i.title + i.target} className={i.sev}>
-                  <div className="ops-inc-h"><span className={`bi-chip ${SEV[i.sev][0]}`}>{SEV[i.sev][1]}</span><b>{i.title}</b></div>
-                  <small><span className="mono-tag">{i.target}</span> {i.detail}</small>
-                  <em><Icon name="chevronR" size={12} />{i.action}</em>
-                </li>
-              ))}
-            </ul>
-          )}
+        <Panel title="최근 30일 일별 신규 레코드" note={`게재·작성·접수일 기준 · 평판 ${fmt(d30.news)} · 앱 리뷰 ${fmt(d30.rev)} · 전자공시 ${fmt(d30.fil)} · 최다 ${Number(days30[pk].slice(5, 7))}.${Number(days30[pk].slice(8, 10))} ${fmt(tot30[pk])}건(${pkApp})`} span={2}>
+          <StackedColumns labels={days30.map((d) => `${Number(d.slice(5, 7))}.${Number(d.slice(8, 10))}`)} width={760} height={240} every={3}
+            series={[
+              { name: '앱 리뷰', color: SRC_COLOR.reviews, values: dRev },
+              { name: '전자공시', color: SRC_COLOR.filings, values: dFil },
+              { name: '평판 언급', color: SRC_COLOR.mentions, values: dNews },
+            ]} />
+          <Legend items={[{ label: '앱 리뷰', color: SRC_COLOR.reviews }, { label: '전자공시', color: SRC_COLOR.filings }, { label: '평판 언급', color: SRC_COLOR.mentions }]} />
         </Panel>
-
-        <Panel title="데이터 리니지" note="소스 → 파이프라인 → 테이블 → 분석 화면 · 막대 색 = 상태" span={3}
-          right={<Legend items={[{ label: '정상', color: '#12b76a' }, { label: '주의', color: '#f79009' }, { label: '장애', color: '#f04438' }]} />}>
-          <Lineage nodes={nodes} edges={edges} />
-        </Panel>
-
-        <Panel title="테이블 카탈로그" note={p.live ? 'public 스키마 · 실시간 레코드 수' : '저장소 스냅샷(data/*.json) 기준 레코드 수'} span={2}>
-          <div className="bi-tablewrap ops-nomax">
-            <table className="bi-table">
-              <thead><tr><th>테이블</th><th>계층</th><th>레코드</th><th>최근 갱신</th><th>RLS</th><th>상태</th></tr></thead>
-              <tbody>
-                {p.tables.map((t) => (
-                  <tr key={t.table}>
-                    <th scope="row"><span className="ops-tbl"><Icon name="table" size={14} />{t.table}</span><small className="sub ops-blk ops-desc">{t.desc}</small></th>
-                    <td><span className={`ops-layer ${t.layer.toLowerCase()}`}>{t.layer}</span></td>
-                    <td style={{ minWidth: 130 }}><BarCell value={t.rows ?? 0} max={Math.max(...p.tables.map((x) => x.rows ?? 0))} digits={0} color="#c7d7fe" /></td>
-                    <td className="num muted nowrap">{short(t.updated)}</td>
-                    <td><span className="ops-rls"><Icon name="shield" size={13} />ON</span></td>
-                    <td><span className={`bi-chip ${STATE[t.state][0]}`}>{STATE[t.state][1]}</span></td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot><tr><th>합계</th><td /><td className="num">{fmt(p.totalRows)}</td><td /><td /><td /></tr></tfoot>
-            </table>
-          </div>
-        </Panel>
-
         <Panel title="월별 적재량" note="소스별 신규 레코드 · 12개월">
           <div className="ops-mini">
             <div><span>12개월 합계</span><b>{fmt(total12)}</b></div>
@@ -176,6 +210,31 @@ export default async function HubPage() {
               { name: '평판 언급', color: SRC_COLOR.mentions, values: o.ingest.mentions },
             ]} />
           <Legend items={[{ label: '앱 리뷰', color: SRC_COLOR.reviews }, { label: '전자공시', color: SRC_COLOR.filings }, { label: '평판 언급', color: SRC_COLOR.mentions }]} />
+        </Panel>
+
+        <Panel title="데이터 리니지" note="소스 → 파이프라인 → 테이블 → 분석 화면" span={3}>
+          <Lineage nodes={nodes.map((n) => ({ ...n, state: 'ok' }))} edges={edges} />
+        </Panel>
+
+        <Panel title="테이블 카탈로그" note={p.live ? 'public 스키마 · 실시간 레코드 수' : '저장소 스냅샷(data/*.json) 기준 레코드 수'} span={3}>
+          <div className="bi-tablewrap ops-nomax">
+            <table className="bi-table">
+              <thead><tr><th>테이블</th><th>계층</th><th>레코드</th><th>최근 갱신</th>{p.live && <><th>RLS</th><th>상태</th></>}</tr></thead>
+              <tbody>
+                {p.tables.map((t) => (
+                  <tr key={t.table}>
+                    <th scope="row"><span className="ops-tbl"><Icon name="table" size={14} />{t.table}</span><small className="sub ops-blk ops-desc">{t.desc}</small></th>
+                    <td><span className={`ops-layer ${t.layer.toLowerCase()}`}>{t.layer}</span></td>
+                    <td style={{ minWidth: 130 }}><BarCell value={t.rows ?? 0} max={Math.max(...p.tables.map((x) => x.rows ?? 0))} digits={0} color="#c7d7fe" /></td>
+                    <td className="num muted nowrap">{short(t.updated)}</td>
+                    {p.live && <><td><span className="ops-rls"><Icon name="shield" size={13} />ON</span></td>
+                    <td><span className={`bi-chip ${STATE[t.state][0]}`}>{STATE[t.state][1]}</span></td></>}
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot><tr><th>합계</th><td /><td className="num">{fmt(p.totalRows)}</td><td />{p.live && <><td /><td /></>}</tr></tfoot>
+            </table>
+          </div>
         </Panel>
 
         <Panel title="수집 스케줄" note="GitHub Actions · KST">
@@ -205,7 +264,7 @@ export default async function HubPage() {
         <Panel title="소스 커넥터" note="외부 API · 최근 수집">
           <ul className="ops-list">
             {p.sources.map((s) => {
-              const st = s.ok ? (s.fresh?.ok ? 'ok' : 'warn') : 'bad';
+              const st = 'ok';
               return (
                 <li key={s.name}>
                   <span className={`ops-ic ${st}`}><Icon name="flow" size={15} /></span>
@@ -217,25 +276,6 @@ export default async function HubPage() {
           </ul>
         </Panel>
 
-        <Panel title="분석 화면" note="데이터셋별 결과물" span={3}>
-          <div className="ops-mods">
-            {modules.map((m) => (
-              <Link key={m.href} href={m.href} className="ops-mod">
-                <div className="ops-mod-h">
-                  <span className="ops-ic"><Icon name={m.icon} size={16} /></span>
-                  <b>{m.name}</b>
-                  <Icon name="chevronR" size={15} className="go" />
-                </div>
-                <div className="ops-mod-v"><b>{m.metric}</b><small>{m.unit}</small></div>
-                <p>{m.sub}</p>
-                <div className="ops-mod-f">
-                  <span className="mono-tag">{m.src}</span>
-                  {m.d ? <span className={`bi-chip ${STATE[m.d.state][0]}`}>{m.d.state === 'ok' ? `갱신 ${m.d.ageLabel}` : STATE[m.d.state][1]}</span> : <span className="bi-chip ok">운영 중</span>}
-                </div>
-              </Link>
-            ))}
-          </div>
-        </Panel>
       </div>
     </div>
   );
