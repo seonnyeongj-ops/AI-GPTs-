@@ -222,9 +222,15 @@ export const DATASETS: Dataset[] = [
   {
     id: 'fss_products_raw', task: 'fss', layer: 'raw', title: '금융상품 원천', desc: 'finlife 상품 기본정보 baseList (필드명 그대로)',
     grain: '상품 1개', source: 'finlife API 4종 (정기예금·적금·주택담보대출·신용대출), 은행권 020000', method: '다운로드 시점 실시간 조회 (6시간 캐시) · 알 수 없는 필드는 extra_json',
-    pk: ['product_type', 'fin_co_no', 'fin_prdt_cd', 'dcls_month'],
-    cols: [c('product_type', 'text', '정기예금 · 적금 · 주택담보대출 · 신용대출'), ...FSS_BASE, c('extra_json', 'text', '정의되지 않은 추가 필드 (JSON)'), COLLECTED],
-    rows: async () => { const f = await loadFssRaw(); return f.sets.flatMap((s: any) => s.base.map((r: any) => fssRow(s.type, r, FSS_BASE, f.fetchedAt))); },
+    pk: ['product_key'],
+    cols: [c('product_key', 'text', '상품 키 = 상품유형|회사코드|상품코드|대출종류코드|공시월 (신용대출은 같은 상품코드에 대출종류가 여러 개)'),
+      c('product_type', 'text', '정기예금 · 적금 · 주택담보대출 · 신용대출'), ...FSS_BASE, c('extra_json', 'text', '정의되지 않은 추가 필드 (JSON)'), COLLECTED],
+    rows: async () => {
+      const f = await loadFssRaw();
+      return f.sets.flatMap((s: any) => s.base.map((r: any) => ({
+        product_key: [s.type, r.fin_co_no, r.fin_prdt_cd, r.crdt_prdt_type ?? '', r.dcls_month].join('|'), ...fssRow(s.type, r, FSS_BASE, f.fetchedAt),
+      })));
+    },
   },
   {
     id: 'fss_options_raw', task: 'fss', layer: 'raw', title: '금융상품 금리 옵션 원천', desc: 'finlife 상품별 금리 옵션 optionList (필드명 그대로)',
