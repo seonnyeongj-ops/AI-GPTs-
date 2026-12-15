@@ -29,7 +29,7 @@ export default async function Page() {
     { name: '금감원 금융상품 공시', use: '예·적금·대출 금리', how: 'finlife Open API (실시간 · 6시간 캐시)', last: fss.ok ? kst(fss.fetchedAt) : '–', vol: fss.ok ? `${fmt(fss.counts.deposit + fss.counts.saving + fss.counts.mortgage + fss.counts.credit)}개 상품` : '–', state: fss.ok ? 'ok' : 'bad', note: fss.ok ? `정상 · ${fss.ms}ms` : fss.error },
     { name: 'OpenDART 전자공시', use: '공시·재무(ROA·ROE)', how: 'OpenDART API (주 1회)', last: kst(dart.collectedAt), vol: `${fmt(dart.totals.filings)}건`, state: frDart.ok ? 'ok' : 'warn', note: frDart.ok ? '정상' : `지연 · ${frDart.label}` },
     { name: '뉴스 RSS · 정책브리핑', use: '우체국 평판(뉴스 기사·언론사 RSS·보도자료)', how: 'Google News RSS · 언론사 RSS (키 불필요)', last: rep ? kst(rep.collectedAt) : '–', vol: rep ? `${fmt(rep.totals.docs)}건` : '0건', state: rep ? 'ok' : 'warn', note: rep ? '정상' : '앱 권한(검색·데이터랩) 확인 필요' },
-    { name: 'Supabase', use: '원천·결과 저장, 실행 로그', how: 'PostgREST', last: logs.rows[0]?.started_at ? kst(logs.rows[0].started_at) : '–', vol: counts ? `${fmt(counts.reduce((s, x) => s + (x.count ?? 0), 0))}행` : '–', state: supabaseConfigured() ? (logs.ok ? 'ok' : 'warn') : 'off', note: supabaseConfigured() ? (logs.ok ? '연결' : logs.error) : '미연결 · SUPABASE_URL 설정 필요' },
+    ...(supabaseConfigured() ? [{ name: 'Supabase', use: '원천·결과 저장, 실행 로그', how: 'PostgREST', last: logs.rows[0]?.started_at ? kst(logs.rows[0].started_at) : '–', vol: counts ? `${fmt(counts.reduce((s, x) => s + (x.count ?? 0), 0))}행` : '–', state: supabaseConfigured() ? (logs.ok ? 'ok' : 'warn') : 'off', note: supabaseConfigured() ? (logs.ok ? '연결' : logs.error) : '미연결 · SUPABASE_URL 설정 필요' }] : []),
   ];
   const okCount = sources.filter((s) => s.state === 'ok').length;
   const maxN = Math.max(...ins.months.map((_: string, k: number) => ins.insts.reduce((s: number, i: any) => s + ins.monthly[i.id][k].n, 0)));
@@ -103,14 +103,10 @@ export default async function Page() {
         </div>
       </section>
 
+      {supabaseConfigured() && (
       <section className="fi-panel">
         <div className="fi-panel-head"><h3>최근 실행 로그</h3><span className="fi-note">Supabase pipeline_logs</span></div>
-        {!supabaseConfigured() ? (
-          <div className="fi-empty">
-            <b>Supabase가 연결되지 않았습니다.</b>
-            <p>Vercel 환경변수에 <code>SUPABASE_URL</code>, <code>SUPABASE_SERVICE_ROLE_KEY</code>를 등록하고 <code>supabase/schema.sql</code>을 실행하면 GitHub Actions 실행 이력이 이곳에 표시됩니다.</p>
-          </div>
-        ) : !logs.ok ? (
+        {!logs.ok ? (
           <div className="fi-empty"><b>로그를 불러오지 못했습니다.</b><p>{logs.error}</p></div>
         ) : (
           <div className="fi-tablewrap">
@@ -130,6 +126,7 @@ export default async function Page() {
           <div className="fi-counts">{counts.map((x) => <div key={x.table}><code>{x.table}</code><b>{x.count == null ? '확인 필요' : fmt(x.count)}</b></div>)}</div>
         )}
       </section>
+      )}
       <p className="fi-foot">수집 기간 {mLabel(ins.months[0])} – {mLabel(ins.months.at(-1))} · 리뷰 수집 {kst(ins.collectedAt)} · 공시 수집 {kst(dart.collectedAt)}</p>
     </div>
   );
