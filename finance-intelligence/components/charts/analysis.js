@@ -3,19 +3,19 @@ const POST = '#e8590c';
 const IND = '#64748b';
 
 // 덤벨 차트: 업무영역별 우체국 vs 업계 평균 별점
-export function Dumbbell({ rows }) {
+export function Dumbbell({ rows, name = '우체국' }) {
   const W = 720, rowH = 30, top = 30, left = 150, right = 120;
   const H = top + rows.length * rowH + 30;
   const X = (v) => left + ((v - 1) / 4) * (W - left - right);
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="업무영역별 우체국과 업계 평균 별점 비교" style={{ display: 'block' }}>
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`업무영역별 ${name}과 업계 평균 별점 비교`} style={{ display: 'block' }}>
       {[1, 2, 3, 4, 5].map((v) => (
         <g key={v}>
           <line x1={X(v)} x2={X(v)} y1={top - 8} y2={H - 26} stroke="#eceef1" />
           <text x={X(v)} y={H - 10} fontSize="11" textAnchor="middle" fill="#6b7280">{v}점</text>
         </g>
       ))}
-      <text x={W - right + 12} y={16} fontSize="11" fill="#6b7280">우체국−업계</text>
+      <text x={W - right + 12} y={16} fontSize="11" fill="#6b7280">{name}−업계</text>
       {rows.map((r, i) => {
         const y = top + i * rowH + rowH / 2;
         const worse = r.post < r.ind;
@@ -25,7 +25,7 @@ export function Dumbbell({ rows }) {
             <text x={left - 12} y={y + 4} fontSize="12.5" textAnchor="end" fill="#111827">{r.label}</text>
             <line x1={X(r.post)} x2={X(r.ind)} y1={y} y2={y} stroke={worse ? '#fdba74' : '#93c5fd'} strokeWidth="4" strokeLinecap="round" />
             <circle cx={X(r.ind)} cy={y} r="6" fill="#fff" stroke={IND} strokeWidth="2.5"><title>{`업계 ${r.ind}점`}</title></circle>
-            <circle cx={X(r.post)} cy={y} r="6.5" fill={worse ? POST : '#1d4ed8'}><title>{`우체국 ${r.post}점 (n=${r.n})`}</title></circle>
+            <circle cx={X(r.post)} cy={y} r="6.5" fill={worse ? POST : '#1d4ed8'}><title>{`${name} ${r.post}점 (n=${r.n})`}</title></circle>
             <text x={W - right + 12} y={y + 4} fontSize="12" fontWeight="700" fill={worse ? '#c2410c' : '#1d4ed8'}>
               {r.post - r.ind > 0 ? '+' : ''}{(r.post - r.ind).toFixed(2)}{r.sig ? ' *' : ''}
             </text>

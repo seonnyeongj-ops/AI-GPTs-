@@ -187,7 +187,7 @@ export function Diverging({ rows, digits = 2 }) {
 }
 
 /** 누적 세로 막대 (월별 소스별 적재량 등) */
-export function StackedColumns({ labels, series, height = 240, width = 520 }) {
+export function StackedColumns({ labels, series, height = 240, width = 520, every = 1 }) {
   const W = width; const H = height; const L = 40; const B = 28; const T = 14;
   const totals = labels.map((_, i) => series.reduce((s, x) => s + (x.values[i] ?? 0), 0));
   const raw = Math.max(...totals, 1) / 4; const pw = 10 ** Math.floor(Math.log10(raw)); const nn = raw / pw;
@@ -206,7 +206,7 @@ export function StackedColumns({ labels, series, height = 240, width = 520 }) {
               const y = Y(acc + v); const h = Y(acc) - y; acc += v;
               return <rect key={s.name} x={x} y={y} width={bw} height={Math.max(0, h - (k < series.length - 1 ? 1 : 0))} fill={s.color} rx={k === series.length - 1 || series.slice(k + 1).every((z) => !(z.values[i] ?? 0)) ? 3 : 0}><title>{`${lb} ${s.name} ${fmtN(v)}`}</title></rect>;
             })}
-            <text x={x + bw / 2} y={H - B + 16} fontSize="10.5" textAnchor="middle" fill="#667085">{lb}</text>
+            {i % every === 0 && <text x={x + bw / 2} y={H - B + 16} fontSize="10.5" textAnchor="middle" fill="#667085">{lb}</text>}
           </g>
         );
       })}

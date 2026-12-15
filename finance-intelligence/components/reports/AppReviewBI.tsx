@@ -1,10 +1,11 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import type React from 'react';
 import { BiFrame, BiSelect, Panel, Legend } from '../kpi/BiFrame';
 import { DonutChart, HBars, ColumnChart, Bridge, BarCell, Trend, Diverging, NAVY } from '../charts/bi';
 import { LineChart, INST_COLORS } from '../charts/charts';
-import { IPA } from '../charts/analysis';
+import { IPA, Dumbbell } from '../charts/analysis';
 
 const TABS = [
   { id: 'summary', label: '요약' },
@@ -92,10 +93,60 @@ export default function AppReviewBI({ d }: { d: any }) {
   const months = d.months.slice(0, upto);
   const bankAvg = (key: string) => months.map((_: string, kk: number) => { let n = 0, s = 0; for (const id of bankIds) { const m = d.monthly[id][kk]; if (m.n && m[key] != null) { n += m.n; s += m[key] * m.n; } } return n ? r2(s / n) : null; });
 
+  // ── 핵심 발견 (수치 기반) ─────────────────────────────
+  const L = d.lastFull;
+  const wAvg = (id: string, ks: number[]) => { let n = 0, s = 0; for (const kk of ks) { const m = d.monthly[id][kk]; if (m?.n && m.avgStar != null) { n += m.n; s += m.avgStar * m.n; } } return { n, v: n ? r2(s / n) : null }; };
+  const findings: { k: string; t: React.ReactNode }[] = [];
+  {
+    const best = [...d.insts].map((i: any) => ({ name: i.name, v: d.absa[i.id].overall.avgStar })).sort((a: any, b: any) => b.v - a.v)[0];
+    const total = startStar - endStar;
+    const losers = gap.filter((g: any) => g.loss > 0).slice(0, 3);
+    const share = total > 0 ? r1((losers.reduce((s: number, g: any) => s + g.loss, 0) / total) * 100) : null;
+    findings.push({ k: '격차', t: <>{instName(inst)} 평균 별점 <b>{endStar.toFixed(2)}</b> — 5대 은행 {startStar.toFixed(2)}보다 <b>{Math.abs(r2(endStar - startStar)).toFixed(2)}점 {endStar < startStar ? '낮음' : '높음'}</b> (최고 {best.name} {best.v.toFixed(2)}).{total > 0 && losers.length ? <> 격차의 {Math.min(100, share ?? 0)}%가 {losers.map((g: any) => g.label).join(' · ')}에서 발생.</> : null}</> });
+    const negAll = aspCounts.reduce((s, x) => s + x.neg, 0);
+    const nt = [...aspCounts].sort((a, b) => b.neg - a.neg)[0];
+    const o = d.absa[inst].overall;
+    if (nt?.neg) findings.push({ k: '최대 불만', t: <>부정 리뷰 {Math.round((o.n * o.negRate) / 100)}건 중 <b>{nt.label} {nt.neg}건</b>이 가장 많음 — 해당 영역 평균 별점 {d.absa[inst][nt.id].avgStar?.toFixed(2)}, 업계 {d.industry[nt.id].avgStar?.toFixed(2)}.{negAll ? '' : ''}</> });
+    if (inst === 'post') {
+      const sig = d.aspects.map((a: any) => ({ a, s: d.absa.post[a.id], i: d.industry[a.id] })).filter((x: any) => x.s.n >= 10 && x.i.negTest?.p < 0.05 && x.s.negRate > x.i.negRate).sort((x: any, y: any) => (y.s.negRate - y.i.negRate) - (x.s.negRate - x.i.negRate)).slice(0, 3);
+      if (sig.length) findings.push({ k: '유의한 차이', t: <>업계보다 부정률이 통계적으로 높은 영역(p&lt;0.05): {sig.map((x: any, j: number) => <span key={x.a.id}>{j ? ', ' : ''}<b>{x.a.label}</b> {x.s.negRate}% vs {x.i.negRate}% (p{x.i.negTest.p < 0.001 ? "<0.001" : `=${x.i.negTest.p.toFixed(3)}`})</span>)}.</> });
+    }
+    const a3 = wAvg(inst, [L - 2, L - 1, L]); const b3 = wAvg(inst, [L - 5, L - 4, L - 3]);
+    if (a3.v != null && b3.v != null) findings.push({ k: '추세', t: <>최근 3개월({mLabel(d.months[L - 2])}~{mLabel(d.months[L])}) 평균 별점 <b>{a3.v.toFixed(2)}</b> (리뷰 {a3.n}건), 직전 3개월 {b3.v.toFixed(2)} 대비 <b>{a3.v - b3.v >= 0 ? '+' : ''}{(a3.v - b3.v).toFixed(2)}</b>.</> });
+    if (resp) {
+      const rs = [...d.response].sort((a: any, b: any) => a.medianDays - b.medianDays);
+      const rank = rs.findIndex((r: any) => r.id === inst) + 1;
+      findings.push({ k: '응대', t: <>답변율 {resp.rate}%, 답변까지 중앙값 <b>{resp.medianDays}일</b> — 6개 기관 중 {rank}위 (최단 {rs[0].name} {rs[0].medianDays}일).</> });
+    }
+    if (inst === 'post') {
+      const wv = d.versions.filter((x: any) => x.n >= 20).sort((a: any, b: any) => a.avgStar - b.avgStar)[0];
+      if (wv) findings.push({ k: '버전', t: <>리뷰 20건 이상 버전 중 <b>{wv.v.replace('SDA', 'v')}</b> 평균 {wv.avgStar.toFixed(2)}점(n={wv.n}, {wv.from?.slice(5).replace('-', '.')}~{wv.to?.slice(5).replace('-', '.')})이 가장 낮고, 주요 불만은 {wv.topIssue}.</> });
+      if (d.whatIf) findings.push({ k: '개선 효과', t: <>{d.whatIf.ids.map((id: string) => A[id]?.label).join(' · ')} 3개 영역 별점을 업계 수준으로 올리면 <b>{d.whatIf.before.toFixed(2)} → {d.whatIf.after.toFixed(2)}</b> (업계 {d.whatIf.industry.toFixed(2)}와의 격차 {r1(d.whatIf.explained * 100)}% 해소).</> });
+    }
+  }
+  const quoteAsp = inst === 'post' ? gap.filter((g: any) => g.loss > 0 && d.quotes?.[g.id]?.neg?.length).slice(0, 3) : [];
+
   return (
     <BiFrame eyebrow="분석 · 고객 경험" title="은행 앱 리뷰 분석" subtitle="우체국과 5대 시중은행 모바일 앱의 Google Play 리뷰 · 별점 · 업무영역 분석" tabs={TABS} active={tab} onTab={setTab} filters={filters} kpis={kpis}>
       {tab === 'summary' && (
         <div className="bi-grid">
+          <Panel title="핵심 발견" note={`${instName(inst)} · 최근 12개월 · 수집 리뷰 기준 계산`} span={3}>
+            <ul className="rx-sum">{findings.map((x) => <li key={x.k}><span className="rx-k">{x.k}</span><p>{x.t}</p></li>)}</ul>
+          </Panel>
+          {quoteAsp.length > 0 && (
+            <Panel title="대표 리뷰" note="별점을 가장 많이 깎는 영역 · 도움돼요 많은 부정 리뷰" span={3}>
+              <div className="ar-quotes">
+                {quoteAsp.map((g: any) => (
+                  <section key={g.id}>
+                    <h4>{g.label}<small>평균 {g.star?.toFixed(2)}점 · 업계 {g.indStar?.toFixed(2)}점</small></h4>
+                    {d.quotes[g.id].neg.slice(0, 2).map((q: any, j: number) => (
+                      <blockquote key={j}><p>{q.text}</p><footer>별점 {q.stars} · {q.date} · 도움돼요 {q.thumbs}</footer></blockquote>
+                    ))}
+                  </section>
+                ))}
+              </div>
+            </Panel>
+          )}
           <Panel title="감성 구성" note={k == null ? '최근 12개월' : mLabel(d.months[k])}>
             <DonutChart parts={[
               { label: '긍정', value: Math.round((cur.n * (cur.posRate ?? 0)) / 100), color: '#6172f3' },
@@ -121,7 +172,7 @@ export default function AppReviewBI({ d }: { d: any }) {
             <ColumnChart labels={months.map(mLabel)} series={[{ name: '리뷰 수', color: '#8098f9', colors: months.map((_: string, i: number) => (k === i ? '#ef6820' : '#8098f9')), values: d.monthly[inst].slice(0, upto).map((x: any) => x.n) }]} digits={0} height={240} width={420} />
           </Panel>
           <Panel title="업무영역 업계 비교 상세" note="최근 12개월 · 유의성 = 부정률 차이 z-검정" span={3}>
-            <div className="bi-tablewrap">
+            <div className="bi-tablewrap ops-nomax">
               <table className="bi-table">
                 <thead><tr><th>업무영역</th><th>담당</th><th className="num">언급</th><th>언급 비중</th><th className="num">업계 비중</th><th className="num">평균 별점</th><th className="num">업계 별점</th><th className="num">별점 차이</th><th>부정률</th><th className="num">업계 부정률</th><th className="num">p</th></tr></thead>
                 <tbody>
@@ -145,11 +196,9 @@ export default function AppReviewBI({ d }: { d: any }) {
 
       {tab === 'aspects' && (
         <div className="bi-grid">
-          <Panel title="업무영역별 평균 별점 비교" note={`${instName(inst)} 막대 · 업계 점`} span={2}>
-            <Legend items={[{ label: instName(inst), color: NAVY }, { label: '5대 은행', color: '#ef6820' }]} />
-            {(() => { const rows = d.aspects.filter((a: any) => d.absa[inst][a.id].n >= 8).sort((a: any, b: any) => d.absa[inst][b.id].n - d.absa[inst][a.id].n).slice(0, 10); return (
-              <ColumnChart labels={rows.map((a: any) => a.label)} series={[{ name: instName(inst), color: NAVY, values: rows.map((a: any) => d.absa[inst][a.id].avgStar) }]} dots={{ color: '#ef6820', values: rows.map((a: any) => d.industry[a.id].avgStar) }} max={5} digits={2} height={250} />
-            ); })()}
+          <Panel title="업무영역별 평균 별점 비교" note={`${instName(inst)} vs 5대 은행 · 언급 많은 10개 영역 · * 부정률 차이 유의(p<0.05)`} span={2}>
+            <Legend items={[{ label: instName(inst), color: '#e8590c' }, { label: '5대 은행', color: '#64748b' }]} />
+            <Dumbbell name={instName(inst)} rows={d.aspects.filter((a: any) => d.absa[inst][a.id].n >= 8 && d.absa[inst][a.id].avgStar != null).sort((a: any, b: any) => d.absa[inst][b.id].n - d.absa[inst][a.id].n).slice(0, 10).map((a: any) => ({ id: a.id, label: a.label, post: d.absa[inst][a.id].avgStar, ind: d.industry[a.id].avgStar, n: d.absa[inst][a.id].n, sig: inst === 'post' && d.industry[a.id].negTest?.p < 0.05 }))} />
           </Panel>
           <Panel title="별점 격차 브리지" note="업계 평균 → 선택 기관">
             <Bridge start={startStar} end={endStar} startLabel="5대 은행" endLabel={instName(inst)} steps={[...topGap.map((g: any) => ({ label: g.label, v: -r2(g.loss) })), { label: '기타', v: resid }]} height={300} width={430} />

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import type React from 'react';
 import { BiFrame, BiSelect, Panel, Legend } from '../kpi/BiFrame';
 import { DonutChart, HBars, ColumnChart, Treemap, BarCell, Diverging, NAVY } from '../charts/bi';
 import { INST_COLORS } from '../charts/charts';
@@ -14,9 +15,10 @@ const TABS = [
 const TYPES = ['정기예금', '적금', '주택담보대출', '신용대출'];
 const BANK_ID: Record<string, string> = { 'KB국민': 'kb', '신한': 'shinhan', '하나': 'hana', '우리': 'woori', 'NH농협': 'nh' };
 const EVT: Record<string, string> = { risk: '제재·소송', rumor: '풍문 해명', gov: '지배구조', return: '주주환원', esg: 'ESG' };
+const r1p = (v: number) => Math.round(v * 10) / 10;
 const jo = (v?: number | null) => (v == null ? '–' : `${Math.round(v / 1e12).toLocaleString('ko-KR')}조`);
 
-export default function FinancialBI({ fss, dart }: { fss: any; dart: any }) {
+export default function FinancialBI({ fss, dart, market }: { fss: any; dart: any; market: any }) {
   const [tab, setTab] = useState('rates');
   const [type, setType] = useState('정기예금');
   const [grp, setGrp] = useState('all');
@@ -60,13 +62,62 @@ export default function FinancialBI({ fss, dart }: { fss: any; dart: any }) {
   const study = (sel ? [sel] : groups).flatMap((g: any) => (g.study ?? []).map((e: any) => ({ ...e, g }))).sort((a: any, b: any) => (b.date > a.date ? 1 : -1));
   const sc = dart.scorecard;
 
+  // ── 은행권 대비 위치 · 핵심 발견 ─────────────────────────────
+  const mk = market?.ok ? market[type] : null;
+  const isLoan = type.includes('대출');
+  const rateF: { k: string; t: React.ReactNode }[] = [];
+  if (market?.ok) {
+    const dep = market['정기예금'], sv = market['적금'], mo = market['주택담보대출'], cr = market['신용대출'];
+    const top5 = (x: any) => x.banks.filter((b: any) => b.id)[0];
+    const rankOf = (x: any, b: any) => x.banks.indexOf(b) + 1;
+    const span5 = (x: any) => { const r = x.banks.map((b: any, i: number) => (b.id ? i + 1 : null)).filter((v: any) => v != null); return `${Math.min(...r)}~${Math.max(...r)}위`; };
+    if (dep.banks.length) { const t = dep.banks[0], f = top5(dep); rateF.push({ k: '정기예금', t: <>12개월 우대 포함 최고금리 1위 <b>{t.name} {t.rate.toFixed(2)}%</b> ({t.product}). 5대 은행 최고는 {f.name} {f.rate.toFixed(2)}%로 은행권 {dep.banks.length}곳 중 <b>{rankOf(dep, f)}위</b> — 5대 은행 전체가 {span5(dep)}에 분포.</> }); }
+    if (sv.banks.length) { const t = sv.banks[0], f = top5(sv); rateF.push({ k: '적금', t: <>12개월 우대 포함 최고금리 1위 <b>{t.name} {t.rate.toFixed(2)}%</b> ({t.product}). 5대 은행 최고 {f.name} {f.rate.toFixed(2)}% — 은행권 {sv.banks.length}곳 중 <b>{rankOf(sv, f)}위</b> (5대 은행 {span5(sv)}).</> }); }
+    const five = dep.banks.filter((b: any) => b.id && b.spread != null);
+    if (five.length) { const mx = [...five].sort((a: any, b: any) => b.spread - a.spread)[0]; const all = dep.banks.filter((b: any) => b.spread != null); const avgS = all.reduce((s: number, b: any) => s + b.spread, 0) / all.length; rateF.push({ k: '우대조건', t: <>정기예금 12개월 기본금리 대비 우대금리 가산폭: 은행권 평균 <b>+{avgS.toFixed(2)}%p</b>, 5대 은행 중 최대 {mx.name} +{mx.spread.toFixed(2)}%p (우대조건 미충족 시 기본금리 적용).</> }); }
+    const tm = dep.terms; const t6 = tm.find((x: any) => x.t === 6), t12 = tm.find((x: any) => x.t === 12), t36 = tm.find((x: any) => x.t === 36);
+    if (t6 && t12 && t36) rateF.push({ k: '기간 구조', t: <>정기예금 우대금리 평균(은행권): 6개월 {t6.all?.toFixed(2)}% · 12개월 <b>{t12.all?.toFixed(2)}%</b> · 36개월 {t36.all?.toFixed(2)}% — 12개월이 가장 높고 36개월은 {(t12.all! - t36.all!).toFixed(2)}%p {t36.all! < t12.all! ? '낮음' : '높음'}.</> });
+    if (mo.banks.length) { const t = mo.banks[0], f = top5(mo); rateF.push({ k: '주담대', t: <>아파트·분할상환 최저금리 1위 <b>{t.name} {t.rate.toFixed(2)}%</b> ({t.product}). 5대 은행은 {span5(mo)} (은행권 {mo.banks.length}곳).</> }); }
+    if (cr.banks.length) { const t = cr.banks[0], f = top5(cr); rateF.push({ k: '신용대출', t: <>평균 대출금리 최저 <b>{t.name} {t.rate.toFixed(2)}%</b> ({t.product}), 5대 은행은 {span5(cr)} (은행권 {cr.banks.length}곳).</> }); }
+  }
+  const dartF: { k: string; t: React.ReactNode }[] = [];
+  {
+    const tot: Record<string, number> = groups.reduce((acc: any, g: any) => { for (const [kk, v] of Object.entries(g.byCat)) acc[kk] = (acc[kk] || 0) + (v as number); return acc; }, {});
+    const all = Object.values(tot).reduce((s, v) => s + v, 0);
+    const topCats = Object.entries(tot).sort((a, b) => b[1] - a[1]).slice(0, 2);
+    dartF.push({ k: '구성', t: <>12개월 공시 <b>{all.toLocaleString('ko-KR')}건</b> 중 {topCats.map(([kk, v], j) => <span key={kk}>{j ? ', ' : ''}{catLabel[kk]} {r1p((v / all) * 100)}%</span>)} — 대부분 자본조달·정기 실적 공시.</> });
+    const ev = groups.flatMap((g: any) => (g.events ?? []).filter((e: any) => e.type === 'risk' || e.type === 'rumor').map((e: any) => ({ ...e, g: g.name }))).sort((a: any, b: any) => b.date.localeCompare(a.date));
+    const byG = groups.map((g: any) => ({ name: g.name, n: g.eventCounts.risk + g.eventCounts.rumor })).sort((a: any, b: any) => b.n - a.n);
+    if (ev.length) dartF.push({ k: '제재·해명', t: <>제재·소송·풍문 해명 공시 <b>{ev.length}건</b> — {byG.filter((x: any) => x.n).map((x: any) => `${x.name} ${x.n}`).join(' · ')}. 최근: {ev[0].date} {ev[0].g} <a href={ev[0].url} target="_blank" rel="noreferrer">{ev[0].title}</a>.</> });
+    const cr = [...groups].sort((a: any, b: any) => b.correctionRate - a.correctionRate);
+    dartF.push({ k: '정정 공시', t: <>기재정정 비율 최고 <b>{cr[0].name} {cr[0].correctionRate}%</b> ({cr[0].corrections}건), 최저 {cr.at(-1).name} {cr.at(-1).correctionRate}%.</> });
+    const ret = groups.map((g: any) => ({ name: g.name, n: g.byCat.shareholder ?? 0 })).sort((a: any, b: any) => b.n - a.n);
+    dartF.push({ k: '주주환원', t: <>주주환원·밸류업 공시 {ret.reduce((s: number, x: any) => s + x.n, 0)}건 — {ret.map((x: any) => `${x.name} ${x.n}`).join(' · ')}.</> });
+    const mAll = dart.months.map((m: string, kk: number) => ({ m, n: groups.reduce((s: number, g: any) => s + (g.monthly[kk]?.n ?? 0), 0) }));
+    const peak = [...mAll].sort((a, b) => b.n - a.n)[0]; const mean = mAll.reduce((s: number, x: any) => s + x.n, 0) / mAll.length;
+    dartF.push({ k: '시기', t: <>월 공시 최다 <b>{Number(peak.m.slice(5))}월 {peak.n}건</b> (월평균 {Math.round(mean)}건).</> });
+  }
+
   return (
     <BiFrame eyebrow="분석 · 공공 금융 데이터" title="금감원 데이터 분석" subtitle="금융감독원 금융상품통합비교공시 금리 · OpenDART 전자공시 리스크" tabs={TABS} active={tab} onTab={setTab} filters={filters} kpis={kpis}>
       {tab === 'rates' && (!fss.ok ? <div className="bi-panel"><p className="bi-empty">금감원 API 조회 실패: {fss.error}</p></div> : (
         <div className="bi-grid">
-          <Panel title={`은행별 ${type} ${lower ? '최저' : '최고'}금리`} note={type.includes('예금') || type === '적금' ? '12개월 · 우대 포함' : '공시 금리'}>
-            <ColumnChart labels={banks} series={[{ name: type, color: NAVY, colors: banks.map((b) => INST_COLORS[BANK_ID[b]]), values: banks.map(best) }]} digits={2} height={260} width={420} min={Math.max(0, Math.floor(Math.min(...banks.map(best).filter((v) => v != null)) - 1))} max={Math.ceil(Math.max(...banks.map(best).filter((v) => v != null)) + 0.5)} />
-          </Panel>
+          {rateF.length > 0 && (
+            <Panel title="핵심 발견" note={`금감원 금융상품통합비교공시 · 은행권 전체 · 공시 기준월 ${fss.dclsMonth}`} span={3}>
+              <ul className="rx-sum">{rateF.map((x) => <li key={x.k}><span className="rx-k">{x.k}</span><p>{x.t}</p></li>)}</ul>
+            </Panel>
+          )}
+          {mk && (
+            <Panel title={`은행권 ${type} ${isLoan ? '최저' : '최고'}금리 순위`} note={`${type === '주택담보대출' ? '아파트 · 분할상환 최저금리' : type === '신용대출' ? '평균 대출금리' : '12개월 · 우대 포함'} · 색 막대 = 5대 은행 · ${mk.banks.length}개 은행`} span={2}>
+              <HBars rows={mk.banks.map((b: any) => ({ id: b.name, label: b.name, value: b.rate, color: b.id ? INST_COLORS[b.id] : '#d0d5dd' }))} digits={2} unit="%" labelWidth="26%" max={Math.max(...mk.banks.map((b: any) => b.rate)) * 1.1} />
+            </Panel>
+          )}
+          {mk && !isLoan && (
+            <Panel title="기간별 평균 우대금리" note={`${type} · 5대 은행 vs 은행권 전체`}>
+              <Legend items={[{ label: '5대 은행', color: NAVY }, { label: '은행권 전체', color: '#c7d7fe' }]} />
+              <ColumnChart labels={mk.terms.map((x: any) => `${x.t}개월`)} series={[{ name: '5대 은행', color: NAVY, values: mk.terms.map((x: any) => x.five) }, { name: '은행권', color: '#c7d7fe', values: mk.terms.map((x: any) => x.all) }]} digits={2} height={250} width={420} min={Math.max(0, Math.floor(Math.min(...mk.terms.flatMap((x: any) => [x.five, x.all]).filter((v: any) => v != null)) - 0.5))} />
+            </Panel>
+          )}
           <Panel title="은행별 상품 수" note={type}>
             <DonutChart parts={banks.map((b) => ({ label: b, value: prods.filter((p: any) => p.bank === b).length, color: INST_COLORS[BANK_ID[b]] }))} center={prods.length} sub="상품" />
           </Panel>
@@ -95,6 +146,9 @@ export default function FinancialBI({ fss, dart }: { fss: any; dart: any }) {
 
       {tab === 'dart' && (
         <div className="bi-grid">
+          <Panel title="핵심 발견" note={`OpenDART · 5대 금융지주·은행 · 최근 12개월 · 수집 ${dart.collectedAt?.slice(0, 10)}`} span={3}>
+            <ul className="rx-sum">{dartF.map((x) => <li key={x.k}><span className="rx-k">{x.k}</span><p>{x.t}</p></li>)}</ul>
+          </Panel>
           <Panel title="공시 유형 구성" note={sel ? sel.name : '5대 그룹 전체'} span={2}>
             <Treemap items={catItems} height={260} />
           </Panel>
