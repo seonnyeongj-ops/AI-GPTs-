@@ -426,3 +426,60 @@ kbd { font-size: 10.5px; font-weight: 600; color: var(--text-3); background: #ff
 .hub-dl { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 600; color: var(--brand-600); text-decoration: none; border: 1px solid var(--border); border-radius: 6px; padding: 3px 8px; white-space: nowrap; }
 .hub-dl:hover { background: var(--brand-50); }
 .ops-meter.neutral em { background: #98a2b3; }
+
+/* ── 호버 툴팁 · 반응형 모션 ───────────────────────── */
+.hover-tip { position: fixed; left: 0; top: 0; z-index: 80; pointer-events: none; display: flex; flex-direction: column; gap: 2px; min-width: 96px; max-width: 280px; padding: 8px 10px; border-radius: 8px; background: rgba(16, 24, 40, 0.94); color: #f2f4f7; font-size: 12px; line-height: 1.45; box-shadow: 0 8px 24px -6px rgba(16, 24, 40, 0.35); opacity: 0; transition: opacity 0.12s ease; font-variant-numeric: tabular-nums; white-space: pre-line; }
+.hover-tip[data-on='1'] { opacity: 1; }
+.hover-tip b { font-size: 12.5px; font-weight: 700; color: #fff; margin-bottom: 2px; }
+.hover-tip span { color: #d0d5dd; }
+
+/* 막대·열: 올린 열 강조, 나머지 흐리게 */
+svg .ch-bar { transition: opacity 0.15s ease, filter 0.15s ease; }
+svg:has(.ch-col:hover) .ch-col:not(:hover) .ch-bar { opacity: 0.45; }
+.ch-col:hover .ch-bar { filter: brightness(1.08) saturate(1.1); }
+.ch-col .ch-hit { transition: fill 0.15s ease; }
+.ch-col:hover .ch-hit { fill: rgba(68, 76, 231, 0.06); }
+/* 선 차트: 세로 기준선 + 점 */
+.ch-x .ch-cross { stroke: #98a2b3; stroke-width: 1; stroke-dasharray: 3 3; opacity: 0; transition: opacity 0.12s ease; }
+.ch-x .ch-dot { opacity: 0; transition: opacity 0.12s ease; }
+.ch-x:hover .ch-cross, .ch-x:hover .ch-dot { opacity: 1; }
+/* 도넛·타일 */
+.ch-arc { transition: stroke-width 0.15s ease, opacity 0.15s ease; cursor: default; }
+svg:has(.ch-arc:hover) .ch-arc:not(:hover) { opacity: 0.45; }
+.ch-tile rect { transition: opacity 0.15s ease; }
+svg:has(.ch-tile:hover) .ch-tile:not(:hover) rect { opacity: 0.55; }
+/* SVG 점(IPA·덤벨 등)과 title 변환 요소 */
+svg circle.is-tip, svg rect.is-tip { filter: brightness(1.1); stroke: #101828; stroke-width: 1.5; }
+/* HTML 막대 */
+.bi-hbar, .bi-div-row, .fi-rank > div { transition: background-color 0.15s ease; border-radius: 6px; }
+.bi-hbar:hover, .bi-div-row:hover, .fi-rank > div:hover { background: #f5f7ff; }
+.bi-hbar .fill { transition: width 0.6s cubic-bezier(0.2, 0.7, 0.2, 1), filter 0.15s ease; }
+.bi-hbar:hover .fill { filter: brightness(1.08); }
+.fi-stackbar span { transition: filter 0.15s ease; }
+.fi-stackbar span:hover { filter: brightness(1.15); }
+/* 카드·패널·표 */
+.bi-panel, .fi-panel { transition: box-shadow 0.2s ease, border-color 0.2s ease; }
+.bi-panel:hover, .fi-panel:hover { box-shadow: 0 6px 18px -8px rgba(16, 24, 40, 0.14); }
+.ops-mod, .fi-ds, .ks > *, .bi-kpi { transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease; }
+.ops-mod:hover, .fi-ds:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -12px rgba(16, 24, 40, 0.25); border-color: #c7d7fe; }
+.bi-table tbody tr, .fi-table tbody tr { transition: background-color 0.12s ease; }
+.bi-table tbody tr:hover, .fi-table tbody tr:hover { background: #f8f9ff; }
+.rx-sum li { transition: background-color 0.15s ease; border-radius: 6px; }
+.rx-sum li:hover { background: #f8f9ff; }
+.cloud span { transition: transform 0.15s ease; display: inline-block; }
+.cloud span:hover { transform: scale(1.08); }
+
+/* 첫 표시 애니메이션: 막대는 아래에서, 선·도넛은 서서히 */
+@keyframes ch-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes ch-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ch-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+svg .ch-bar { transform-box: fill-box; transform-origin: bottom; animation: ch-grow 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+svg .ch-arc, svg path, svg .ch-pt { animation: ch-fade 0.5s ease both; }
+.bi-panel, .fi-panel, .ops-mod { animation: ch-rise 0.35s ease both; }
+
+@media (prefers-reduced-motion: reduce) {
+  svg .ch-bar, svg .ch-arc, svg path, svg .ch-pt, .bi-panel, .fi-panel, .ops-mod { animation: none !important; }
+  .ops-mod:hover, .fi-ds:hover, .cloud span:hover { transform: none; }
+  .bi-hbar .fill { transition: none; }
+}
+@media print { .hover-tip { display: none; } }

@@ -67,9 +67,10 @@ function DailyChart({ daily, month, partialDay }: { daily: { n: number; neg: num
       {daily.map((d, i) => {
         const x = L + i * bw + bw * 0.15, w = bw * 0.7, future = partialDay != null && i + 1 > partialDay;
         return (
-          <g key={i}>
-            {d.n - d.neg > 0 && <rect x={x} y={Y(d.n)} width={w} height={Y(d.neg) - Y(d.n)} fill="#a4bcfd" rx="1" />}
-            {d.neg > 0 && <rect x={x} y={Y(d.neg)} width={w} height={H - B - Y(d.neg)} fill="#f04438" rx="1" />}
+          <g key={i} className="ch-col" data-tip={`${mLabel(month)} ${i + 1}일\n전체 ${d.n}건\n부정 ${d.neg}건 · 긍정·중립 ${d.n - d.neg}건`}>
+            <rect x={L + i * bw} y={T} width={bw} height={H - B - T} fill="transparent" />
+            {d.n - d.neg > 0 && <rect className="ch-bar" x={x} y={Y(d.n)} width={w} height={Y(d.neg) - Y(d.n)} fill="#a4bcfd" rx="1" />}
+            {d.neg > 0 && <rect className="ch-bar" x={x} y={Y(d.neg)} width={w} height={H - B - Y(d.neg)} fill="#f04438" rx="1" />}
             {peaks.includes(i) && <text x={x + w / 2} y={Y(d.n) - 6} fontSize="11" textAnchor="middle" fill="#101828" fontWeight="700">{d.n}</text>}
             {((i + 1) % 5 === 0 || i === 0) && <text x={x + w / 2} y={H - B + 16} fontSize="11" textAnchor="middle" fill={future ? '#cbd5e1' : '#667085'}>{i + 1}일</text>}
           </g>
@@ -222,7 +223,7 @@ export default function ReputationReport({ data }: { data: any }) {
             <LineChart labels={months.map(mLabel)} width={1100} min={nsiRange[0]} max={nsiRange[1]} zeroLine ariaLabel="월별 순평판지수"
               series={[
                 { name: '순평판', color: '#ef6820', bold: true, labelLast: true, values: monthly.map((x: any) => (x.n >= 10 ? x.net : null)) },
-                { name: '부정 비중', color: '#98a2b3', values: monthly.map((x: any) => (x.n >= 10 ? x.negRate : null)) },
+                { name: '부정 비중(%)', color: '#98a2b3', values: monthly.map((x: any) => (x.n >= 10 ? x.negRate : null)) },
               ]} />
           </Panel>
         </>}

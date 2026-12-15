@@ -175,7 +175,7 @@ export default async function HubPage() {
                       <td>
                         {d.series.some((v) => v != null) ? (
                           <div className="ops-vol">
-                            <Sparkline values={d.series} width={96} height={28} color="#444ce7" label={`${d.name} 월별 적재량`} />
+                            <Sparkline values={d.series} labels={o.months.map(label)} unit="건" width={96} height={28} color="#444ce7" label={`${d.name} 월별 적재량`} />
                             <div><b className="num">{fmt(d.last)}</b>{d.change != null && <span className={`dlt ${d.change >= 0 ? 'up' : 'down'}`}> {d.change > 0 ? '+' : ''}{d.change}%</span>}<small className="sub ops-blk">직전 6개월 평균 대비</small></div>
                           </div>
                         ) : <span className="sub">{d.id === 'fss' ? '요청 시 실시간 조회' : '수집 이력 없음'}</span>}

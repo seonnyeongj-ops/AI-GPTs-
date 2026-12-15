@@ -19,7 +19,7 @@ export function DonutChart({ parts, center = undefined, sub = undefined, size = 
   });
   return (
     <svg viewBox={`-110 -6 ${size + 220} ${size + 12}`} width="100%" style={{ maxWidth: 520, display: 'block', margin: '0 auto' }} role="img" aria-label={parts.map((p) => `${p.label} ${fmtN(p.value, digits)}`).join(', ')}>
-      {arcs.map((a) => <path key={a.label} d={a.d} fill="none" stroke={a.color} strokeWidth={W} />)}
+      {arcs.map((a) => <path key={a.label} className="ch-arc" d={a.d} fill="none" stroke={a.color} strokeWidth={W} data-tip={`${a.label}\n${fmtN(a.value, digits)} · ${a.pct.toFixed(1)}%`} />)}
       {arcs.filter((a) => a.pct >= 4).map((a) => {
         const right = Math.cos(a.mid) >= 0;
         return (
@@ -45,8 +45,8 @@ export function HBars({ rows, max = undefined, unit = '', digits = 0, color = NA
         const w = Math.max(0, ((r.value ?? 0) / m) * 100);
         const c = r.color ?? (highlight != null && r.id === highlight ? '#ef6820' : i === 0 ? color : `color-mix(in srgb, ${color} ${Math.max(35, 100 - i * 7)}%, white)`);
         return (
-          <div key={r.id ?? r.label} className={`bi-hbar${highlight != null && r.id === highlight ? ' me' : ''}`} role="listitem" style={{ gridTemplateColumns: `minmax(64px, ${labelWidth}) minmax(0, 1fr)` }}>
-            <span className="lb" title={r.label}>{r.label}</span>
+          <div key={r.id ?? r.label} className={`bi-hbar${highlight != null && r.id === highlight ? ' me' : ''}`} role="listitem" data-tip={`${r.label}\n${fmtN(r.value, digits)}${unit}${bench != null ? `\n${benchLabel ?? '기준'} ${fmtN(bench, digits)}${unit}` : ''}`} style={{ gridTemplateColumns: `minmax(64px, ${labelWidth}) minmax(0, 1fr)` }}>
+            <span className="lb">{r.label}</span>
             <span className="tr">
               <span className="fill" style={{ width: `${w}%`, background: c }} />
               {bench != null && <span className="bench" style={{ left: `${(bench / m) * 100}%` }} title={benchLabel} />}
@@ -75,10 +75,11 @@ export function ColumnChart({ labels, series, height = 240, unit = '', digits = 
       {labels.map((lb, i) => {
         const gx = L + i * gw + (gw - bw * series.length) / 2;
         return (
-          <g key={lb}>
+          <g key={lb} className="ch-col" data-tip={[lb, ...series.filter((s) => s.values[i] != null).map((s) => `${s.name} ${fmtN(s.values[i], digits)}${unit}`), ...(dots?.values[i] != null ? [`${dots.name ?? '표시값'} ${fmtN(dots.values[i], digits)}`] : [])].join('\n')}>
+            <rect className="ch-hit" x={L + i * gw} y={T} width={gw} height={H - B - T} fill="transparent" />
             {series.map((s, k) => s.values[i] != null && (
               <g key={s.name}>
-                <rect x={gx + k * bw} y={Y(s.values[i])} width={bw - 2} height={Math.max(0, H - B - Y(Math.max(min, s.values[i])))} fill={s.colors?.[i] ?? s.color} rx="1.5" />
+                <rect className="ch-bar" x={gx + k * bw} y={Y(s.values[i])} width={bw - 2} height={Math.max(0, H - B - Y(Math.max(min, s.values[i])))} fill={s.colors?.[i] ?? s.color} rx="1.5" />
                 {k === 0 && <text x={gx + k * bw + bw / 2 - 1} y={Y(s.values[i]) - 4} fontSize="11" textAnchor="middle" fill="#334155" fontWeight="700">{fmtN(s.values[i], digits)}</text>}
               </g>
             ))}
@@ -114,8 +115,8 @@ export function Bridge({ start, end, steps, startLabel, endLabel, digits = 2, he
         const bot = b.kind === 'total' ? Y(lo) : Y(Math.min(b.a, b.b));
         const color = b.kind === 'total' ? NAVY : b.v < 0 ? '#e5484d' : '#30a46c';
         return (
-          <g key={b.label + i}>
-            <rect x={x} y={top} width={bw} height={Math.max(1.5, bot - top)} fill={color} rx="2" />
+          <g key={b.label + i} className="ch-col" data-tip={`${b.label}\n${b.kind === 'total' ? `별점 ${fmtN(b.b, digits)}` : `${b.v > 0 ? '+' : ''}${fmtN(b.v, digits)} (${fmtN(b.a, digits)} → ${fmtN(b.b, digits)})`}`}>
+            <rect className="ch-bar" x={x} y={top} width={bw} height={Math.max(1.5, bot - top)} fill={color} rx="2" />
             {i < bars.length - 1 && <line x1={x + bw} x2={x + gw} y1={Y(b.b)} y2={Y(b.b)} stroke="#94a3b8" strokeDasharray="2 2" />}
             <text x={x + bw / 2} y={top - 5} fontSize="11.5" fontWeight="700" textAnchor="middle" fill={b.kind === 'total' ? '#0f172a' : color}>{b.kind === 'step' && b.v > 0 ? '+' : ''}{fmtN(b.kind === 'total' ? b.b : b.v, digits)}</text>
             <text x={x + bw / 2} y={H - B + 15} fontSize="11" textAnchor="middle" fill="#475569">{b.label.split('·')[0].slice(0, 5)}</text>
@@ -141,7 +142,7 @@ export function Treemap({ items, height = 220 }) {
   return (
     <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={items.map((i) => `${i.label} ${i.value}`).join(', ')} style={{ display: 'block' }}>
       {rects.map((r, i) => (
-        <g key={r.label}>
+        <g key={r.label} className="ch-tile" data-tip={`${r.label}\n${fmtN(r.value)}건 · ${((r.value / total) * 100).toFixed(1)}%`}>
           <rect x={r.x + 1} y={r.y + 1} width={Math.max(0, r.w - 2)} height={Math.max(0, r.h - 2)} fill={r.color ?? NAVY_SCALE[Math.min(i, NAVY_SCALE.length - 1)]} />
           {r.w > 60 && r.h > 30 && <text x={r.x + 8} y={r.y + 18} fontSize="11" fontWeight="700" fill={i < 4 ? '#fff' : '#0f172a'}>{r.label}</text>}
           {r.w > 60 && r.h > 44 && <text x={r.x + 8} y={r.y + 33} fontSize="10.5" fill={i < 4 ? '#dbe7f5' : '#334155'}>{fmtN(r.value)}건 · {((r.value / total) * 100).toFixed(1)}%</text>}
@@ -154,7 +155,7 @@ export function Treemap({ items, height = 220 }) {
 /** 인라인 데이터 막대 셀 */
 export function BarCell({ value, max = undefined, digits = 1, unit = '', color = '#a4bcfd' }) {
   return (
-    <span className="bi-barcell">
+    <span className="bi-barcell" data-tip={`${fmtN(value, digits)}${unit}`}>
       <span style={{ width: `${Math.max(0, Math.min(100, ((value ?? 0) / (max || 1)) * 100))}%`, background: color }} />
       <em>{fmtN(value, digits)}{unit}</em>
     </span>
@@ -175,8 +176,8 @@ export function Diverging({ rows, digits = 2 }) {
   return (
     <div className="bi-div" role="list">
       {rows.map((r) => (
-        <div key={r.label} className={`bi-div-row${r.weak ? ' weak' : ''}`} role="listitem">
-          <span className="lb" title={r.label}>{r.label}</span>
+        <div key={r.label} className={`bi-div-row${r.weak ? ' weak' : ''}`} role="listitem" data-tip={`${r.label}\n${r.value > 0 ? '+' : ''}${fmtN(r.value, digits)}${r.weak ? ' (유의하지 않음)' : ''}`}>
+          <span className="lb">{r.label}</span>
           <span className="neg">{r.value < 0 && <span style={{ width: `${(Math.abs(r.value) / m) * 100}%` }} />}</span>
           <span className="pos">{r.value > 0 && <span style={{ width: `${(r.value / m) * 100}%` }} />}</span>
           <span className={`vl ${r.value < 0 ? 'down' : 'up'}`}>{r.value > 0 ? '+' : ''}{fmtN(r.value, digits)}</span>
@@ -200,11 +201,12 @@ export function StackedColumns({ labels, series, height = 240, width = 520, ever
       {labels.map((lb, i) => {
         let acc = 0; const x = L + i * gw + (gw - bw) / 2;
         return (
-          <g key={lb}>
+          <g key={lb} className="ch-col" data-tip={[lb, ...series.map((s) => `${s.name} ${fmtN(s.values[i] ?? 0)}`), `합계 ${fmtN(totals[i])}`].join('\n')}>
+            <rect className="ch-hit" x={L + i * gw} y={T} width={gw} height={H - B - T} fill="transparent" />
             {series.map((s, k) => {
               const v = s.values[i] ?? 0; if (!v) return null;
               const y = Y(acc + v); const h = Y(acc) - y; acc += v;
-              return <rect key={s.name} x={x} y={y} width={bw} height={Math.max(0, h - (k < series.length - 1 ? 1 : 0))} fill={s.color} rx={k === series.length - 1 || series.slice(k + 1).every((z) => !(z.values[i] ?? 0)) ? 3 : 0}><title>{`${lb} ${s.name} ${fmtN(v)}`}</title></rect>;
+              return <rect key={s.name} className="ch-bar" x={x} y={y} width={bw} height={Math.max(0, h - (k < series.length - 1 ? 1 : 0))} fill={s.color} rx={k === series.length - 1 || series.slice(k + 1).every((z) => !(z.values[i] ?? 0)) ? 3 : 0} />;
             })}
             {i % every === 0 && <text x={x + bw / 2} y={H - B + 16} fontSize="10.5" textAnchor="middle" fill="#667085">{lb}</text>}
           </g>

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import DashboardLayout from '@/components/layout/DashboardLayout';
+import HoverTip from '@/components/ui/HoverTip';
 import './globals.css';
 import './reports.css';
 import './hub.css';
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body>
         <DashboardLayout>{children}</DashboardLayout>
+        <HoverTip />
         <Analytics />
         <SpeedInsights />
       </body>
