@@ -3,7 +3,6 @@ import { loadReputation } from '@/lib/reputation';
 import { ins, dart, summary, fmt, mLabel, freshness, kst, INST_COLORS } from '@/lib/analytics';
 import { loadFss } from '@/lib/fss';
 import { recentPipelineLogs, supabaseConfigured, tableCounts } from '@/lib/supabase';
-import { geminiConfigured } from '@/lib/gemini';
 import KpiCard from '@/components/kpi/KpiCard';
 import PageHero from '@/components/kpi/PageHero';
 import { StackBar } from '@/components/charts/mini';
@@ -31,7 +30,6 @@ export default async function Page() {
     { name: 'OpenDART 전자공시', use: '공시·재무(ROA·ROE)', how: 'OpenDART API (주 1회)', last: kst(dart.collectedAt), vol: `${fmt(dart.totals.filings)}건`, state: frDart.ok ? 'ok' : 'warn', note: frDart.ok ? '정상' : `지연 · ${frDart.label}` },
     { name: '뉴스 RSS · 정책브리핑', use: '우체국 평판(뉴스 기사·언론사 RSS·보도자료)', how: 'Google News RSS · 언론사 RSS (키 불필요)', last: rep ? kst(rep.collectedAt) : '–', vol: rep ? `${fmt(rep.totals.docs)}건` : '0건', state: rep ? 'ok' : 'warn', note: rep ? '정상' : '앱 권한(검색·데이터랩) 확인 필요' },
     { name: 'Supabase', use: '원천·결과 저장, 실행 로그', how: 'PostgREST', last: logs.rows[0]?.started_at ? kst(logs.rows[0].started_at) : '–', vol: counts ? `${fmt(counts.reduce((s, x) => s + (x.count ?? 0), 0))}행` : '–', state: supabaseConfigured() ? (logs.ok ? 'ok' : 'warn') : 'off', note: supabaseConfigured() ? (logs.ok ? '연결' : logs.error) : '미연결 · SUPABASE_URL 설정 필요' },
-    { name: 'Google Gemini', use: 'AI 경영 브리핑 생성', how: 'Gemini API (일 1회 캐시)', last: '–', vol: '–', state: geminiConfigured() ? 'ok' : 'off', note: geminiConfigured() ? '연결' : '미연결 · GEMINI_API_KEY 설정 필요' },
   ];
   const okCount = sources.filter((s) => s.state === 'ok').length;
   const maxN = Math.max(...ins.months.map((_: string, k: number) => ins.insts.reduce((s: number, i: any) => s + ins.monthly[i.id][k].n, 0)));
@@ -55,7 +53,7 @@ export default async function Page() {
           <li><b>수집</b><span>GitHub Actions (cron)</span><small>Play · iTunes · News RSS · OpenDART</small></li>
           <li><b>적재</b><span>data/*.json · Supabase</span><small>raw_* → 결과 테이블 · pipeline_logs</small></li>
           <li><b>분석</b><span>Node 분석 스크립트</span><small>ABSA · 회귀 · 이상탐지 · 공시 분류</small></li>
-          <li><b>AI</b><span>Google Gemini</span><small>경영 브리핑 · 실행 과제</small></li>
+          <li><b>보고</b><span>AI 경영 보고서</span><small>경영 브리핑 · 실행 과제</small></li>
           <li><b>서비스</b><span>Vercel (Next.js · icn1)</span><small>Git push 시 자동 배포 · Analytics</small></li>
         </ol>
       </section>

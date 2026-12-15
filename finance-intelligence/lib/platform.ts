@@ -2,7 +2,6 @@
 import 'server-only';
 import { ins, dart, freshness } from './analytics';
 import { supabaseConfigured, tableCounts, recentPipelineLogs } from './supabase';
-import { geminiConfigured } from './gemini';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadReputation } from './reputation';
@@ -15,7 +14,7 @@ export const TABLES = [
   { table: 'sentiment_results', layer: 'Analysis', desc: '기관별 감성 분석 결과', source: 'Analyzer' },
   { table: 'topic_results', layer: 'Analysis', desc: '업무영역(ABSA) 결과', source: 'Analyzer' },
   { table: 'trend_metrics', layer: 'Analysis', desc: '기관 × 월 시계열 지표', source: 'Analyzer' },
-  { table: 'ai_insights', layer: 'Analysis', desc: 'AI 인사이트 · 월간 스냅샷', source: 'Gemini' },
+  { table: 'ai_insights', layer: 'Analysis', desc: 'AI 인사이트 · 월간 스냅샷', source: '분석 스크립트' },
   { table: 'pipeline_logs', layer: 'Monitoring', desc: '파이프라인 실행 로그', source: 'GitHub Actions' },
 ] as const;
 
@@ -73,7 +72,6 @@ export async function platformStatus(fss: any) {
     { name: 'Supabase', role: 'PostgreSQL · 데이터 저장', state: live ? (logs.ok ? 'ok' : 'warn') : 'off', note: live ? (logs.ok ? '연결' : '권한 확인') : '미연결' },
     { name: 'GitHub Actions', role: '수집 · ETL 스케줄러', state: 'ok', note: `워크플로 ${WORKFLOWS.length}개` },
     { name: 'Vercel', role: 'Next.js · 서울(icn1)', state: 'ok', note: '운영 중' },
-    { name: 'Google Gemini', role: 'AI 브리핑 엔진', state: geminiConfigured() ? 'ok' : 'off', note: geminiConfigured() ? '연결' : '미연결' },
   ];
   const totalRows = tables.reduce((s, t) => s + (t.rows ?? 0), 0);
   const lastSync = [ins.collectedAt, dart.collectedAt, rep?.collectedAt, logs.rows[0]?.started_at].filter(Boolean).sort().at(-1) as string;
@@ -137,7 +135,6 @@ export function opsOverview(fss: any, p: Awaited<ReturnType<typeof platformStatu
   const incidents: { sev: 'high' | 'mid' | 'low'; title: string; target: string; detail: string; action: string }[] = [];
   for (const d of datasets) if (d.state === 'bad' || d.state === 'warn') incidents.push({ sev: d.state === 'bad' ? 'high' : 'mid', title: d.issue!, target: d.table, detail: `${d.name} · 최근 적재 ${d.ageLabel}`, action: d.id === 'reputation' ? 'reputation.yml 실행 (API 키 불필요)' : `${d.pipeline} 실행 상태 확인` });
   if (!p.live) incidents.push({ sev: 'mid', title: 'Supabase 미연결', target: 'database', detail: '저장소 스냅샷(data/*.json) 모드로 운영 중', action: 'Vercel·GitHub에 SUPABASE_URL · SERVICE_ROLE_KEY 등록' });
-  if (!geminiConfigured()) incidents.push({ sev: 'low', title: 'Gemini 미연결', target: 'ai_insights', detail: 'AI 브리핑을 규칙 기반으로 생성 중', action: 'Vercel에 GEMINI_API_KEY 등록' });
 
   const schedules = WORKFLOWS.map((w) => ({ ...w, next: nextRun(CRONS[w.file]) }));
   const healthy = datasets.filter((d) => d.state === 'ok').length;
