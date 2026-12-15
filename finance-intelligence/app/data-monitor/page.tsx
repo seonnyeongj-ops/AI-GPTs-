@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: '데이터 수집 모니터링' };
 
 const WORKFLOWS = [
   { file: 'app-reviews.yml', name: '은행 앱 리뷰 수집·분석', cron: '매일 05:37 KST', steps: 'Google Play 리뷰 · iTunes 평점 → 감성·ABSA·회귀·이상탐지 → 커밋 · Supabase', secrets: '없음' },
-  { file: 'reputation.yml', name: '우체국 인터넷 평판 수집·분석', cron: '매일 06:07 KST', steps: '구글 뉴스·언론사 RSS·정책브리핑 보도자료 수집 → 분야·감성·키워드·경보 분석 → raw_reputation · ai_insights', secrets: 'NAVER_CLIENT_ID · NAVER_CLIENT_SECRET' },
+  { file: 'reputation.yml', name: '우체국 인터넷 평판 수집·분석', cron: '매일 06:07 KST', steps: '구글 뉴스·언론사 RSS·정책브리핑 보도자료 수집 → 분야·감성·키워드·경보 분석 → raw_reputation · ai_insights', secrets: '없음' },
   { file: 'fss-data.yml', name: '금감원 전자공시 수집·분석', cron: '매주 월 07:13 KST', steps: 'OpenDART 공시·재무 → 공시 분류·리스크 지수·이벤트 스터디 → 커밋', secrets: 'DART_API_KEY' },
 ];
 const TABLES = ['raw_reputation', 'raw_app_reviews', 'raw_fss', 'sentiment_results', 'topic_results', 'trend_metrics', 'ai_insights', 'pipeline_logs'];

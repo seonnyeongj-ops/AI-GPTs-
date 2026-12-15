@@ -25,6 +25,7 @@ const P: Record<string, string> = {
   flow: 'M4 6h5v4H4zM15 14h5v4h-5zM9 8h3a2 2 0 0 1 2 2v4a2 2 0 0 0 2 2',
   shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
   news: 'M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M8 9h5M8 13h5',
+  download: 'M12 4v11M7 10l5 5 5-5M4 20h16',
   refresh: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7',
 };
 export default function Icon({ name, size = 18, className }: { name: string; size?: number; className?: string }) {
