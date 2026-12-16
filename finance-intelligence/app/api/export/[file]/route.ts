@@ -1,10 +1,12 @@
 // 과제별 CSV · ZIP · 메타정보 다운로드
 //   /api/export/<dataset>.csv        데이터셋 1개 (?bom=0 이면 BOM 없이)
+//   /api/export/<dataset>.xlsx       데이터셋 1개 · 엑셀 (한셀·구버전 엑셀에서도 한글이 깨지지 않음)
 //   /api/export/<task>.zip           과제의 원천·집계 CSV + 데이터 사전 + schema.sql
 //   /api/export/all.zip              전체
 //   /api/export/data_dictionary.csv  데이터 사전 (데이터셋·컬럼 메타정보)
 //   /api/export/schema.sql           적재용 CREATE TABLE
 import { DATASETS, TASKS, datasetById, toCsv, schemaSql, dictionaryCsv, zip } from '@/lib/export';
+import { toXlsx } from '@/lib/xlsx';
 
 export const preferredRegion = 'icn1';
 export const dynamic = 'force-dynamic';
@@ -20,7 +22,7 @@ const attach = (name: string, type: string) => ({
 export async function GET(req: Request, { params }: { params: Promise<{ file: string }> }) {
   const { file } = await params;
   const bom = new URL(req.url).searchParams.get('bom') !== '0';
-  const m = /^([a-z_]+)\.(csv|zip|sql)$/.exec(file);
+  const m = /^([a-z_]+)\.(csv|xlsx|zip|sql)$/.exec(file);
   if (!m) return new Response('not found', { status: 404 });
   const [, id, ext] = m;
   try {
@@ -30,6 +32,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ file: st
       const ds = datasetById(id);
       if (!ds) return new Response('not found', { status: 404 });
       return new Response(toCsv(ds, await ds.rows(), bom), { headers: attach(`${id}_${stamp()}.csv`, 'text/csv; charset=utf-8') });
+    }
+    if (ext === 'xlsx') {
+      const ds = datasetById(id);
+      if (!ds) return new Response('not found', { status: 404 });
+      return new Response(toXlsx(ds, await ds.rows()), { headers: attach(`${id}_${stamp()}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') });
     }
     if (ext === 'zip') {
       if (id !== 'all' && !TASKS.some((t) => t.id === id)) return new Response('not found', { status: 404 });

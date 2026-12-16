@@ -312,6 +312,7 @@ body { background: var(--hub-bg); }
 .fi-ds-head h4 { margin: 0; font-size: 15px; font-weight: 700; }
 .fi-ds-head code { font-size: 12.5px; color: var(--muted); }
 .fi-ds-dl { margin-left: auto; text-decoration: none; }
+.fi-ds-csv { text-decoration: none; }
 .fi-layer { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
 .fi-layer.raw { background: #ecfdf3; color: #067647; }
 .fi-layer.mart { background: #eff4ff; color: #3538cd; }

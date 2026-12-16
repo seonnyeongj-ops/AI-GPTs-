@@ -21,7 +21,8 @@ function DatasetCard({ d, p, error }: { d: Dataset; p: Profile | null; error: st
         <span className={`fi-layer ${d.layer}`}>{LAYERS[d.layer]}</span>
         <h4>{d.title}</h4>
         <code>{d.id}.csv</code>
-        <a className="fi-btn fi-ds-dl" href={`/api/export/${d.id}.csv`} aria-label={`${d.title} CSV 다운로드`}><Icon name="download" size={15} />CSV</a>
+        <a className="fi-btn fi-ds-dl" href={`/api/export/${d.id}.xlsx`} aria-label={`${d.title} 엑셀 다운로드`}><Icon name="download" size={15} />엑셀</a>
+        <a className="fi-btn fi-ds-csv" href={`/api/export/${d.id}.csv`} aria-label={`${d.title} CSV 다운로드`}><Icon name="download" size={15} />CSV</a>
       </header>
       <dl className="fi-ds-meta">
         <div><dt>설명</dt><dd>{d.desc}</dd></div>
@@ -98,7 +99,7 @@ export default async function Page() {
         </section>
       ))}
 
-      <p className="fi-foot">앱 리뷰 원천은 작성자 이름·프로필을 수집하지 않습니다. 금리 공시는 다운로드 시점에 금감원에서 실시간 조회합니다. BOM 없는 파일이 필요하면 주소 끝에 <code>?bom=0</code>을 붙이세요.</p>
+      <p className="fi-foot">앱 리뷰 원천은 작성자 이름·프로필을 수집하지 않습니다. 금리 공시는 다운로드 시점에 금감원에서 실시간 조회합니다. CSV를 열었을 때 한글이 깨지면(한셀·구버전 엑셀) <b>엑셀</b> 버튼으로 내려받으세요. BOM 없는 파일이 필요하면 주소 끝에 <code>?bom=0</code>을 붙이세요.</p>
     </div>
   );
 }

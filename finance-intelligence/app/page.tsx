@@ -180,7 +180,7 @@ export default async function HubPage() {
                           </div>
                         ) : <span className="sub">{d.id === 'fss' ? '요청 시 실시간 조회' : '수집 이력 없음'}</span>}
                       </td>
-                      <td>{RAW_CSV[d.id] ? <a className="hub-dl" href={`/api/export/${RAW_CSV[d.id]}.csv`}><Icon name="download" size={13} />CSV</a> : <span className="sub">–</span>}</td>
+                      <td>{RAW_CSV[d.id] ? <span className="hub-dls"><a className="hub-dl" href={`/api/export/${RAW_CSV[d.id]}.xlsx`}><Icon name="download" size={13} />엑셀</a><a className="hub-dl" href={`/api/export/${RAW_CSV[d.id]}.csv`}><Icon name="download" size={13} />CSV</a></span> : <span className="sub">–</span>}</td>
                     </tr>
                   );
                 })}

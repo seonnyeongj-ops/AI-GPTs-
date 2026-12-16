@@ -425,6 +425,7 @@ kbd { font-size: 10.5px; font-weight: 600; color: var(--text-3); background: #ff
 .hub-lines b { color: var(--text); font-weight: 700; }
 .hub-dl { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 600; color: var(--brand-600); text-decoration: none; border: 1px solid var(--border); border-radius: 6px; padding: 3px 8px; white-space: nowrap; }
 .hub-dl:hover { background: var(--brand-50); }
+.hub-dls { display: inline-flex; gap: 4px; }
 .ops-meter.neutral em { background: #98a2b3; }
 
 /* ── 호버 툴팁 · 반응형 모션 ───────────────────────── */
