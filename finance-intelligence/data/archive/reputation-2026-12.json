@@ -1,0 +1,226 @@
+{
+  "period": "2026-12",
+  "createdAt": "2027-01-01T01:51:45.167Z",
+  "collectedAt": "2027-01-01T01:51:44.989Z",
+  "mentions": 430,
+  "net": 21.6,
+  "negRate": 7.4,
+  "channels": {
+    "news": 419,
+    "media": 9,
+    "press": 2
+  },
+  "topics": [
+    {
+      "id": "deposit",
+      "label": "예금·적금",
+      "n": 3,
+      "neg": 0,
+      "pos": 2
+    },
+    {
+      "id": "insurance",
+      "label": "보험",
+      "n": 22,
+      "neg": 0,
+      "pos": 14
+    },
+    {
+      "id": "card",
+      "label": "카드·페이",
+      "n": 4,
+      "neg": 0,
+      "pos": 2
+    },
+    {
+      "id": "digital",
+      "label": "디지털·앱",
+      "n": 1,
+      "neg": 0,
+      "pos": 1
+    },
+    {
+      "id": "parcel",
+      "label": "우편·택배",
+      "n": 161,
+      "neg": 1,
+      "pos": 18
+    },
+    {
+      "id": "branch",
+      "label": "창구·서비스",
+      "n": 21,
+      "neg": 1,
+      "pos": 6
+    },
+    {
+      "id": "security",
+      "label": "개인정보·보안",
+      "n": 26,
+      "neg": 23,
+      "pos": 1
+    },
+    {
+      "id": "fraud",
+      "label": "사칭·금융사기",
+      "n": 16,
+      "neg": 4,
+      "pos": 12
+    },
+    {
+      "id": "csr",
+      "label": "사회공헌",
+      "n": 46,
+      "neg": 1,
+      "pos": 38
+    },
+    {
+      "id": "policy",
+      "label": "경영·정책",
+      "n": 43,
+      "neg": 7,
+      "pos": 16
+    },
+    {
+      "id": "event",
+      "label": "이벤트·혜택",
+      "n": 5,
+      "neg": 0,
+      "pos": 1
+    }
+  ],
+  "keywords": [
+    {
+      "w": "공고",
+      "n": 66,
+      "neg": 0
+    },
+    {
+      "w": "채용",
+      "n": 51,
+      "neg": 0
+    },
+    {
+      "w": "상시계약집배원",
+      "n": 51,
+      "neg": 0
+    },
+    {
+      "w": "공무직",
+      "n": 34,
+      "neg": 0
+    },
+    {
+      "w": "농어촌소포배달원",
+      "n": 23,
+      "neg": 0
+    },
+    {
+      "w": "집배원",
+      "n": 19,
+      "neg": 0
+    },
+    {
+      "w": "제1회",
+      "n": 17,
+      "neg": 0
+    },
+    {
+      "w": "목포시",
+      "n": 16,
+      "neg": 0
+    },
+    {
+      "w": "인터넷우체국",
+      "n": 14,
+      "neg": 13
+    },
+    {
+      "w": "강화",
+      "n": 13,
+      "neg": 0
+    },
+    {
+      "w": "기간제",
+      "n": 13,
+      "neg": 0
+    },
+    {
+      "w": "수산물",
+      "n": 13,
+      "neg": 0
+    },
+    {
+      "w": "최종합격자",
+      "n": 13,
+      "neg": 0
+    },
+    {
+      "w": "중고나라",
+      "n": 13,
+      "neg": 0
+    },
+    {
+      "w": "제4회",
+      "n": 12,
+      "neg": 0
+    },
+    {
+      "w": "제3회",
+      "n": 12,
+      "neg": 0
+    },
+    {
+      "w": "제2회",
+      "n": 12,
+      "neg": 0
+    },
+    {
+      "w": "개인정보",
+      "n": 11,
+      "neg": 8
+    },
+    {
+      "w": "한파쉼터",
+      "n": 11,
+      "neg": 0
+    },
+    {
+      "w": "계획",
+      "n": 11,
+      "neg": 0
+    }
+  ],
+  "topNegative": [
+    {
+      "t": "수도권 공공기관 이전 부지 '공공주택 활용' 실현 가능성은[공공기관 이전]",
+      "l": "https://www.newsis.com/view/NISX20261223_0003921296",
+      "src": "뉴시스",
+      "dt": "2026-12-23"
+    },
+    {
+      "t": "정읍 산골 옹동우체국, 존폐위기서 공무원 노력으로 폐국 막아",
+      "l": "https://news.google.com/rss/articles/CBMib0FVX3lxTE5kRzVDaXI1WTRlNWVGQ3pKRDZHLU5KUnFyc2FnbEZZb0tfREQ5cGdjcWMzcFBzUU0zWHFLajVnbHVMMEt6cW5VLUxoUENYenZUbFhKR1JQbFBPYnk5WkJ5NU9CVzRPd1ZJekZXQ2ZiY9IBc0FVX3lxTE9vVkpEMnN3OVk1eUFaVGFVckM0alVuNUZ4X3RfeVZLaEQxXzYyOC1VUmhTQXRELWxhcjgwQWVJTFp6T1JfdWR5bDRvaEo1Sko3Wmw3cVBHV3NpQUFEU1FuMWZLdEtwbUNTNWRnOTVuMkc2LWs?oc=5",
+      "src": "시사저널",
+      "dt": "2026-12-30"
+    },
+    {
+      "t": "[포토뉴스]태백우체국, 중증장애인 가구에 사랑의 연탄 975장 후원",
+      "l": "https://news.google.com/rss/articles/CBMiW0FVX3lxTE1rMGx5TUZwbkdGVkx4RHJIbEFvczRjcFIzcm5PYjN3WU9RNENmYUtOTldRWV8zSVp3cU5JWFVKOGVXVmdWRGtuZVdkdy1OVHZObUszcEh5ZUtOTGc?oc=5",
+      "src": "강원일보",
+      "dt": "2026-12-29"
+    },
+    {
+      "t": "장애물 없는 여주시 세종대왕우체국 장애인 편의 일부 미흡",
+      "l": "https://news.google.com/rss/articles/CBMibkFVX3lxTE1UWFJZZm5FX3NJdFhKbzJVVF9VakZnUnZaUkFsNTlKYVFIakdUZmVvUXZTRVlsdlhTek1zVGJmWXdqd2o2MGhmTEdIXy1QX2ZDMFNlQ3M4SnB5WmtNTnE5NU1qaXFZR1UtbE5iamd30gFyQVVfeXFMT0h2dDRFWVBXN1RGSWttRHMxbzBDd290eE4tb3BhWEJaV3VnTGZWczg5TVVYTHo4SG5ITkh5a25jZk81OHZoNFFsY2doNkZCUWl6TzRuQ0ZsTTVHYXhaeWxfVUEtbmt6LUNQVlZMNjhrNmJR?oc=5",
+      "src": "에이블뉴스",
+      "dt": "2026-12-24"
+    },
+    {
+      "t": "\"수익성 논리 넘어 어르신 금융 불편 푼다\"…태백 구문소동에 유일한 우체국 ATM 개통",
+      "l": "https://news.google.com/rss/articles/CBMicEFVX3lxTE5vQUV3NWU3anp1VEhIZDNtNTYzVjQ2Z092QmFYVVVPN25qYzNrZnpidVRka1BTTlB6aHlCdzR5Zzh1TTY0VUlkOHoxT19iSnlsWDN0T2E1YzQxLUNEZEZTZXZQQmlNRmxzLWtoTldHUms?oc=5",
+      "src": "신아일보",
+      "dt": "2026-12-17"
+    }
+  ]
+}
